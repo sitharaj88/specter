@@ -9,7 +9,7 @@ import {
   Database,
   ScrollText,
   Settings,
-  Zap,
+  Sparkles,
   ChevronLeft,
   ChevronRight,
   Import,
@@ -101,7 +101,7 @@ export function Sidebar({ onImportClick, onShortcutsClick }: SidebarProps) {
             <div className="relative w-9 h-9 flex-shrink-0">
               <div className="absolute inset-0 bg-brand-500/30 blur-lg rounded-full" />
               <div className="relative w-full h-full rounded-lg bg-gradient-to-br from-brand-500 to-brand-600 flex items-center justify-center shadow-lg shadow-brand-500/25">
-                <Zap size={18} className="text-white" />
+                <Sparkles size={18} className="text-white" />
               </div>
             </div>
             <AnimatePresence>

@@ -1,66 +1,60 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="bgGrad" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0F172A"/>
-      <stop offset="100%" stop-color="#0B1222"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#101A32"/>
+      <stop offset="55%" stop-color="#0C1426"/>
+      <stop offset="100%" stop-color="#0A101F"/>
     </linearGradient>
-    <linearGradient id="brandGrad" x1="20" y1="30" x2="108" y2="98" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#34D8F0"/>
-      <stop offset="50%" stop-color="#06B6D4"/>
+    <radialGradient id="bgGlow" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#0E7490" stop-opacity="0.35"/>
+      <stop offset="70%" stop-color="#0E7490" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0E7490" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="brace" x1="24" y1="30" x2="104" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#67E8F9"/>
+      <stop offset="50%" stop-color="#22D3EE"/>
       <stop offset="100%" stop-color="#0891B2"/>
     </linearGradient>
-    <linearGradient id="accentGrad" x1="56" y1="52" x2="72" y2="76" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#7EECFB"/>
+    <linearGradient id="spark" x1="64" y1="42" x2="64" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="45%" stop-color="#A5F3FC"/>
       <stop offset="100%" stop-color="#22D3EE"/>
     </linearGradient>
-    <radialGradient id="knobGrad" cx="50%" cy="40%" r="60%">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="40%" stop-color="#A5F3FC"/>
-      <stop offset="100%" stop-color="#22D3EE"/>
-    </radialGradient>
-    <radialGradient id="shimmer" cx="40%" cy="35%" r="50%">
-      <stop offset="0%" stop-color="#1E3A5F" stop-opacity="0.4"/>
-      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
-    </radialGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="2.5" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
+    <linearGradient id="sparkSmall" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#DDD6FE"/>
+      <stop offset="100%" stop-color="#A78BFA"/>
+    </linearGradient>
+    <filter id="glowSoft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
-    <filter id="toggleGlow" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="4" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-    <filter id="ambientGlow" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="12"/>
+    <filter id="glowStrong" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="3.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
 
-  <rect width="128" height="128" rx="28" fill="url(#bgGrad)"/>
-  <rect width="128" height="128" rx="28" fill="url(#shimmer)"/>
-
-  <ellipse cx="64" cy="66" rx="30" ry="28" fill="#06B6D4" opacity="0.08" filter="url(#ambientGlow)"/>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <rect width="128" height="128" rx="28" fill="url(#bgGlow)"/>
 
   <!-- Left brace -->
-  <path d="M48 30 C40 30 38 36 38 42 L38 56 C38 60 34 64 28 64 C34 64 38 68 38 72 L38 86 C38 92 40 98 48 98"
-    stroke="url(#brandGrad)" stroke-width="6" stroke-linecap="round" fill="none" filter="url(#glow)"/>
-
+  <path d="M46 28 C36.5 28 34 34.5 34 41 L34 54 C34 59 30 63.2 24 64 C30 64.8 34 69 34 74 L34 87 C34 93.5 36.5 100 46 100"
+    stroke="url(#brace)" stroke-width="7.5" stroke-linecap="round" fill="none" filter="url(#glowSoft)"/>
   <!-- Right brace -->
-  <path d="M80 30 C88 30 90 36 90 42 L90 56 C90 60 94 64 100 64 C94 64 90 68 90 72 L90 86 C90 92 88 98 80 98"
-    stroke="url(#brandGrad)" stroke-width="6" stroke-linecap="round" fill="none" filter="url(#glow)"/>
+  <path d="M82 28 C91.5 28 94 34.5 94 41 L94 54 C94 59 98 63.2 104 64 C98 64.8 94 69 94 74 L94 87 C94 93.5 91.5 100 82 100"
+    stroke="url(#brace)" stroke-width="7.5" stroke-linecap="round" fill="none" filter="url(#glowSoft)"/>
 
-  <!-- Toggle track -->
-  <rect x="50" y="52" width="28" height="24" rx="12" fill="#0E2A3D" stroke="url(#accentGrad)" stroke-width="2.5"/>
-  <rect x="52" y="54" width="24" height="20" rx="10" fill="#0C3547" opacity="0.6"/>
-  <rect x="60" y="54" width="16" height="20" rx="10" fill="#06B6D4" opacity="0.15"/>
+  <!-- AI spark (four-point) -->
+  <path d="M64 42 C66.4 56.2 71.8 61.6 86 64 C71.8 66.4 66.4 71.8 64 86 C61.6 71.8 56.2 66.4 42 64 C56.2 61.6 61.6 56.2 64 42 Z"
+    fill="url(#spark)" filter="url(#glowStrong)"/>
+  <!-- Bright core inside the spark -->
+  <path d="M64 55 C65.2 61.4 66.6 62.8 73 64 C66.6 65.2 65.2 66.6 64 73 C62.8 66.6 61.4 65.2 55 64 C61.4 62.8 62.8 61.4 64 55 Z"
+    fill="#FFFFFF" opacity="0.85"/>
 
-  <!-- Toggle knob -->
-  <circle cx="70" cy="64" r="7.5" fill="url(#knobGrad)" filter="url(#toggleGlow)"/>
-  <circle cx="69" cy="62" r="3" fill="white" opacity="0.3"/>
-  <circle cx="56" cy="64" r="1.5" fill="#22D3EE" opacity="0.4"/>
+  <!-- Companion spark, violet AI accent (clear of the brace) -->
+  <path d="M80 36 C80.9 41.3 82.7 43.1 88 44 C82.7 44.9 80.9 46.7 80 52 C79.1 46.7 77.3 44.9 72 44 C77.3 43.1 79.1 41.3 80 36 Z"
+    fill="url(#sparkSmall)" filter="url(#glowSoft)"/>
+
+  <!-- Tiny balancing spark, lower-left -->
+  <circle cx="47" cy="87" r="2" fill="#67E8F9" opacity="0.55"/>
 </svg>

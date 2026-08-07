@@ -1,33 +1,55 @@
-# Mocklify
-
 <p align="center">
-  <img src="resources/icon.png" alt="Mocklify Logo" width="128" height="128">
+  <img src="resources/banner.png" alt="Mocklify — AI-powered API mocking for VS Code" width="1000">
 </p>
 
 <p align="center">
-  <strong>Powerful API Mocking for VS Code</strong>
+  <b>Design mock servers in plain English. Simulate OpenAI &amp; Anthropic APIs. Chaos-test your app.<br>Verify every call in CI — without leaving VS Code.</b>
 </p>
 
 <p align="center">
-  Create, manage, and run mock servers directly from your editor. Perfect for frontend development, API prototyping, and testing.
-</p>
-
-<p align="center">
-  <a href="https://marketplace.visualstudio.com/items?itemName=sitharaj.mocklify"><img src="https://img.shields.io/visual-studio-marketplace/v/sitharaj.mocklify?label=VS%20Code%20Marketplace&logo=visual-studio-code&color=blue" alt="VS Code Marketplace"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=sitharaj.mocklify"><img src="https://img.shields.io/visual-studio-marketplace/v/sitharaj.mocklify?label=VS%20Code%20Marketplace&logo=visual-studio-code&color=0891B2" alt="VS Code Marketplace"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=sitharaj.mocklify"><img src="https://img.shields.io/visual-studio-marketplace/i/sitharaj.mocklify?label=installs&color=22D3EE" alt="Installs"></a>
+  <a href="https://www.npmjs.com/package/@mocklify/cli"><img src="https://img.shields.io/npm/v/%40mocklify%2Fcli?label=%40mocklify%2Fcli&logo=npm&color=CB3837" alt="npm CLI"></a>
   <a href="https://github.com/sitharaj88/mocklify/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sitharaj88/mocklify?color=green" alt="License"></a>
+  <a href="https://sitharaj88.github.io/mocklify/"><img src="https://img.shields.io/badge/docs-online-A78BFA?logo=readthedocs&logoColor=white" alt="Documentation"></a>
 </p>
 
 <p align="center">
-  <a href="#features">Features</a> •
-  <a href="#installation">Installation</a> •
-  <a href="#quick-start">Quick Start</a> •
-  <a href="https://sitharaj88.github.io/mocklify/">Documentation</a> •
-  <a href="#keyboard-shortcuts">Shortcuts</a>
+  <a href="#-features">Features</a> •
+  <a href="#-quick-start">Quick Start</a> •
+  <a href="#-or-mock-an-llm-api">LLM Simulator</a> •
+  <a href="#-ai-features">AI Features</a> •
+  <a href="#verify-calls-from-your-tests-admin-api">Admin API</a> •
+  <a href="#cli">CLI</a> •
+  <a href="https://sitharaj88.github.io/mocklify/">Documentation</a>
 </p>
 
 ---
 
+## 🏆 Why Mocklify?
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <h3>🤖 AI-native, not AI-added</h3>
+      Generate complete mock servers from <b>your codebase</b>, <b>plain English</b>, or <b>recorded traffic</b> — then refine them with a chat agent that edits servers conversationally, confirms every change, and can undo it.
+    </td>
+    <td align="center" width="33%">
+      <h3>🧠 Speaks LLM fluently</h3>
+      The only mocking tool with a built-in <b>OpenAI &amp; Anthropic simulator</b>: protocol-correct SSE streams, token pacing, model echo, and toggleable <code>401/429/500</code> failures — point any AI SDK at <code>localhost</code>.
+    </td>
+    <td align="center" width="33%">
+      <h3>✅ Built for serious testing</h3>
+      WireMock-style <b>verification API</b>, headless <b>CLI for CI</b>, <b>HTTPS</b> with auto certs, <b>chaos</b> injection, <b>contract validation</b>, and stateful CRUD — assert everything from any test framework.
+    </td>
+  </tr>
+</table>
+
+---
+
 ## ✨ Features
+
+> Everything below ships today — no waitlist, no cloud account required, and every AI feature degrades gracefully when no provider is configured.
 
 ### 🤖 AI Integration — Copilot, Claude, OpenAI, Gemini
 
@@ -546,6 +568,8 @@ Mocklify stores configuration in a `.mocklify` folder in your workspace:
 
 ---
 
+<a id="cli"></a>
+
 ## 🖥️ Headless CLI (CI / no VS Code)
 
 The same mock engine runs from the command line, so your CI can boot the exact mocks your team designs in the dashboard. The `.mocklify/servers.json` you commit is the CLI's config.
@@ -629,20 +653,25 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ---
 
-## 👤 Author
+<p align="center">
+  <b>⭐ If Mocklify saves you time, star the repo — it helps other developers find it.</b>
+</p>
 
-**Sitharaj Seenivasan**
+<p align="center">
+  <a href="https://github.com/sitharaj88/mocklify"><img src="https://img.shields.io/github/stars/sitharaj88/mocklify?style=social" alt="GitHub stars"></a>
+</p>
 
-- 🌐 Website: [sitharaj.in](https://sitharaj.in)
-- 💼 LinkedIn: [sitharaj08](https://www.linkedin.com/in/sitharaj08)
-- 💻 GitHub: [sitharaj88](https://github.com/sitharaj88)
+---
 
-## ☕ Support
+<p align="center"><b>Sitharaj Seenivasan</b></p>
 
-If this project helps you, consider buying me a coffee — it keeps the work going.
+<p align="center">
+  <a href="https://sitharaj.in"><img src="https://img.shields.io/badge/🌐_sitharaj.in-website-0891B2" alt="Website"></a>
+  <a href="https://www.linkedin.com/in/sitharaj08"><img src="https://img.shields.io/badge/LinkedIn-sitharaj08-0A66C2?logo=linkedin&logoColor=white" alt="LinkedIn"></a>
+  <a href="https://github.com/sitharaj88"><img src="https://img.shields.io/badge/GitHub-sitharaj88-181717?logo=github&logoColor=white" alt="GitHub"></a>
+  <a href="https://buymeacoffee.com/sitharaj88"><img src="https://img.shields.io/badge/Buy%20Me%20A%20Coffee-support-FFDD00?logo=buy-me-a-coffee&logoColor=black" alt="Buy Me A Coffee"></a>
+</p>
 
-[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-support-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/sitharaj88)
-
-## 📄 License
-
-Licensed under the [Apache License 2.0](LICENSE). © 2026 Sitharaj Seenivasan.
+<p align="center">
+  Licensed under the <a href="LICENSE">Apache License 2.0</a> · © 2026 Sitharaj Seenivasan
+</p>

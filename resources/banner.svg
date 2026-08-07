@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 400" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1600" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#101A32"/>
+      <stop offset="55%" stop-color="#0C1426"/>
+      <stop offset="100%" stop-color="#0A101F"/>
+    </linearGradient>
+    <radialGradient id="glowL" cx="28%" cy="50%" r="40%">
+      <stop offset="0%" stop-color="#0E7490" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#0E7490" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowR" cx="85%" cy="20%" r="35%">
+      <stop offset="0%" stop-color="#4C1D95" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#4C1D95" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="brace" x1="330" y1="110" x2="560" y2="290" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#67E8F9"/>
+      <stop offset="50%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#0891B2"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="445" y1="140" x2="445" y2="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="45%" stop-color="#A5F3FC"/>
+      <stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="wordmark" x1="620" y1="150" x2="1180" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <filter id="glowSoft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowStrong" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="400" fill="url(#bg)"/>
+  <rect width="1600" height="400" fill="url(#glowL)"/>
+  <rect width="1600" height="400" fill="url(#glowR)"/>
+
+  <!-- faint endpoint dots + connective lines (left) -->
+  <circle cx="150" cy="90" r="3" fill="#22D3EE" opacity="0.15"/>
+  <circle cx="240" cy="320" r="2" fill="#22D3EE" opacity="0.12"/>
+  <circle cx="95" cy="210" r="2" fill="#A78BFA" opacity="0.14"/>
+  <line x1="150" y1="90" x2="95" y2="210" stroke="#22D3EE" stroke-width="1" opacity="0.06"/>
+  <line x1="95" y1="210" x2="240" y2="320" stroke="#22D3EE" stroke-width="1" opacity="0.06"/>
+
+  <!-- Right-side product motif: floating mock endpoint pills -->
+  <g font-family="Consolas, 'Courier New', monospace" font-size="21">
+    <!-- GET pill -->
+    <g opacity="0.75">
+      <rect x="1180" y="88" width="298" height="46" rx="23" fill="#0F2233" stroke="#155E75" stroke-width="1.5"/>
+      <text x="1206" y="118" fill="#34D399" font-weight="700">GET</text>
+      <text x="1262" y="118" fill="#7DD3FC">/api/users</text>
+      <text x="1390" y="118" fill="#475569">&#8594;</text>
+      <text x="1418" y="118" fill="#34D399">200</text>
+    </g>
+    <!-- POST pill -->
+    <g opacity="0.6">
+      <rect x="1230" y="152" width="316" height="46" rx="23" fill="#0F2233" stroke="#155E75" stroke-width="1.5"/>
+      <text x="1256" y="182" fill="#FBBF24" font-weight="700">POST</text>
+      <text x="1326" y="182" fill="#7DD3FC">/orders</text>
+      <text x="1424" y="182" fill="#475569">&#8594;</text>
+      <text x="1452" y="182" fill="#34D399">201</text>
+    </g>
+    <!-- SSE / LLM pill -->
+    <g opacity="0.8">
+      <rect x="1160" y="216" width="352" height="46" rx="23" fill="#151A33" stroke="#5B21B6" stroke-width="1.5"/>
+      <text x="1186" y="246" fill="#A78BFA" font-weight="700">SSE</text>
+      <text x="1240" y="246" fill="#C4B5FD">/v1/chat/completions</text>
+    </g>
+    <!-- JSON fragment -->
+    <g opacity="0.5">
+      <text x="1164" y="300" fill="#64748B">{ "mock": <tspan fill="#34D399">true</tspan>, "delay": <tspan fill="#FBBF24">"12ms"</tspan> }</text>
+    </g>
+  </g>
+  <!-- streaming dots trailing the SSE pill -->
+  <circle cx="1530" cy="239" r="4" fill="#A78BFA" opacity="0.7"/>
+  <circle cx="1548" cy="239" r="3" fill="#A78BFA" opacity="0.45"/>
+  <circle cx="1563" cy="239" r="2" fill="#A78BFA" opacity="0.25"/>
+
+  <!-- Lockup group, shifted to optical center -->
+  <g transform="translate(55,0)">
+  <!-- Glyph: braces + spark, centered vertically at 200, spanning x 330-560 -->
+  <path d="M420 105 C395 105 388 122 388 140 L388 174 C388 187 377 198 361 200 C377 202 388 213 388 226 L388 260 C388 278 395 295 420 295"
+    stroke="url(#brace)" stroke-width="19" stroke-linecap="round" fill="none" filter="url(#glowSoft)"/>
+  <path d="M470 105 C495 105 502 122 502 140 L502 174 C502 187 513 198 529 200 C513 202 502 213 502 226 L502 260 C502 278 495 295 470 295"
+    stroke="url(#brace)" stroke-width="19" stroke-linecap="round" fill="none" filter="url(#glowSoft)"/>
+  <path d="M445 142 C451.3 179.5 465.5 193.7 503 200 C465.5 206.3 451.3 220.5 445 258 C438.7 220.5 424.5 206.3 387 200 C424.5 193.7 438.7 179.5 445 142 Z"
+    fill="url(#spark)" filter="url(#glowStrong)"/>
+  <path d="M445 176 C448.2 193 451.9 196.8 469 200 C451.9 203.2 448.2 206.9 445 224 C441.8 206.9 438.1 203.2 421 200 C438.1 196.8 441.8 193 445 176 Z"
+    fill="#FFFFFF" opacity="0.85"/>
+  <path d="M487 128 C489.4 142 494.1 146.7 508 149 C494.1 151.4 489.4 156.1 487 170 C484.6 156.1 479.9 151.4 466 149 C479.9 146.7 484.6 142 487 128 Z"
+    fill="#A78BFA" filter="url(#glowSoft)"/>
+
+  <!-- Wordmark -->
+  <text x="620" y="215" font-family="Segoe UI, Arial, sans-serif" font-size="104" font-weight="700" letter-spacing="-2" fill="url(#wordmark)">Mocklify</text>
+
+  <!-- Tagline -->
+  <text x="624" y="272" font-family="Segoe UI, Arial, sans-serif" font-size="31" font-weight="400" letter-spacing="0.5" fill="#94A3B8">AI-powered API mocking for VS Code</text>
+
+  <!-- Accent underline -->
+  <rect x="624" y="292" width="130" height="4" rx="2" fill="url(#brace)"/>
+  </g>
+</svg>

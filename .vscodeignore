@@ -30,6 +30,8 @@ dist/*.map
 # The CLI ships to npm as @mocklify/cli; the extension never runs it.
 dist/cli.js
 .DS_Store
+# Banner design source; the README's banner.png is served from GitHub after vsce's URL rewrite
+resources/banner.svg
 sharp/**
 .github/**
 .claude/**
