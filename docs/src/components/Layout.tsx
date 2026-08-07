@@ -30,6 +30,7 @@ import {
   Boxes,
   Stethoscope,
   Rss,
+  Lock,
 } from 'lucide-react';
 const logoUrl = import.meta.env.BASE_URL + 'logo.svg';
 import { useState } from 'react';
@@ -48,6 +49,7 @@ const navigation = [
   { name: 'Streaming & LLM Simulator', path: '/streaming', icon: Rss },
   { name: 'Chaos', path: '/chaos', icon: Zap },
   { name: 'Stateful Data', path: '/stateful', icon: Boxes },
+  { name: 'Admin & Verification API', path: '/admin-api', icon: Lock },
   { name: 'Contract Validation', path: '/contracts', icon: ShieldCheck },
   { name: 'Proxy & Recording', path: '/proxy', icon: ArrowRightLeft },
   { name: 'GraphQL', path: '/graphql', icon: Hexagon },

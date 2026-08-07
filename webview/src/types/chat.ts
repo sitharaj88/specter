@@ -50,6 +50,8 @@ export interface ChatConfirmChange {
   kind: ChatConfirmChangeKind;
   serverName: string;
   port?: number;
+  /** True when the server has TLS enabled, so URL previews render https://. */
+  tls?: boolean;
   protocol?: string;
   routes?: ChatRouteSnapshot[];
   before?: ChatRouteSnapshot;

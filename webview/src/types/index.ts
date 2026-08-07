@@ -85,6 +85,14 @@ export interface DatabaseResponseConfig {
   filter?: Record<string, unknown>;
 }
 
+// TLS — per-server HTTPS (mirror of src/types/core.ts TlsConfigSchema). Omitted
+// certPath/keyPath ⇒ a self-signed localhost certificate is generated at server start.
+export interface TlsConfig {
+  enabled: boolean;
+  certPath?: string;
+  keyPath?: string;
+}
+
 export interface ChaosConfig {
   enabled: boolean;
   failureRate?: number;
@@ -127,6 +135,11 @@ export interface ServerSettings {
     enabled: boolean;
     includeBody?: boolean;
   };
+  // Runtime Admin & Verification API mounted at /__mocklify/*. Absent ⇒ ENABLED
+  // (the API is on by default); { enabled: false } turns it off.
+  adminApi?: {
+    enabled: boolean;
+  };
 }
 
 export interface MockServerConfig {
@@ -137,6 +150,7 @@ export interface MockServerConfig {
   enabled: boolean;
   routes: RouteConfig[];
   settings?: ServerSettings;
+  tls?: TlsConfig;
   createdAt?: string;
   updatedAt?: string;
 }

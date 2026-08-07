@@ -1,6 +1,6 @@
 import { v5 as uuidv5 } from 'uuid';
 import { stringify as yamlStringify } from 'yaml';
-import { MockServerConfig, RouteConfig, HttpMethod } from '../types/core.js';
+import { MockServerConfig, RouteConfig, HttpMethod, serverBaseUrl } from '../types/core.js';
 import { getExtensionVersion } from '../version.js';
 
 /** Fixed namespace so _postman_id is stable for the same server across exports. */
@@ -316,7 +316,7 @@ export function buildPostmanCollection(
       schema: POSTMAN_SCHEMA_URL,
     },
     item,
-    variable: [{ key: 'baseUrl', value: `http://localhost:${server.port}`, type: 'string' }],
+    variable: [{ key: 'baseUrl', value: `${serverBaseUrl(server)}`, type: 'string' }],
   };
 }
 
@@ -371,7 +371,7 @@ export function buildHttpFile(server: MockServerConfig): string {
     }
   }
 
-  return [`@baseUrl = http://localhost:${server.port}`, ...blocks].join('\n\n') + '\n';
+  return [`@baseUrl = ${serverBaseUrl(server)}`, ...blocks].join('\n\n') + '\n';
 }
 
 /**

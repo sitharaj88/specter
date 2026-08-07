@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { MockServerManager } from '../core/MockServerManager.js';
-import { MockServerConfig } from '../types/core.js';
+import { MockServerConfig, serverBaseUrl } from '../types/core.js';
 import { AiService } from './AiService.js';
 import { AiUnavailableError } from './providers/types.js';
 import { MockGenerator, GeneratedServer } from './MockGenerator.js';
@@ -367,7 +367,7 @@ export class MocklifyChatParticipant {
       })
       .join('\n');
 
-    const prompt = `Generate test requests for this mock API running at http://localhost:${server.port}.
+    const prompt = `Generate test requests for this mock API running at ${serverBaseUrl(server)}.
 
 Routes:
 ${routesSummary}
@@ -572,7 +572,7 @@ User: ${request.prompt}`;
           if (action === 'Start Server') {
             await this.manager.startServer(server.id);
             vscode.window.showInformationMessage(
-              `Mocklify: "${server.name}" running at http://localhost:${server.port}`
+              `Mocklify: "${server.name}" running at ${serverBaseUrl(server)}`
             );
           }
         } catch (error) {

@@ -20,6 +20,7 @@ import {
   Terminal,
   Globe,
   BookOpen,
+  ShieldCheck,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { MockServerConfig } from '../types';
@@ -38,7 +39,7 @@ import {
   DialogDescription,
   DialogBody,
 } from './ui';
-import { cn } from '../lib/utils';
+import { cn, serverBaseUrl } from '../lib/utils';
 import { AiCreatePanel } from './AiCreatePanel';
 
 const containerVariants = {
@@ -113,8 +114,8 @@ export function ServerList() {
     setActiveView('routes');
   };
 
-  const copyUrl = (port: number) => {
-    navigator.clipboard.writeText(`http://localhost:${port}`);
+  const copyUrl = (server: MockServerConfig) => {
+    navigator.clipboard.writeText(serverBaseUrl(server));
   };
 
   return (
@@ -178,12 +179,19 @@ export function ServerList() {
                             size="lg" 
                           />
                           <div>
-                            <h3 className="font-semibold text-surface-50">{server.name}</h3>
+                            <div className="flex items-center gap-1.5">
+                              <h3 className="font-semibold text-surface-50">{server.name}</h3>
+                              {server.tls?.enabled && (
+                                <span title="HTTPS" className="inline-flex text-emerald-600 dark:text-emerald-400">
+                                  <ShieldCheck size={13} />
+                                </span>
+                              )}
+                            </div>
                             <div className="flex items-center gap-1 text-sm text-surface-400 font-mono">
                               localhost:{server.port}
                               <button
                                 className="focus-ring p-1 hover:bg-surface-700 rounded transition-colors duration-150"
-                                onClick={() => copyUrl(server.port)}
+                                onClick={() => copyUrl(server)}
                                 title="Copy URL"
                               >
                                 <Copy size={12} />
@@ -270,7 +278,7 @@ export function ServerList() {
                             asChild
                           >
                             <a
-                              href={`http://localhost:${server.port}`}
+                              href={serverBaseUrl(server)}
                               target="_blank"
                               rel="noopener noreferrer"
                             >

@@ -1,4 +1,7 @@
+import { readFile } from 'node:fs/promises';
+import { isAbsolute, resolve as resolvePath } from 'node:path';
 import Fastify, { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import selfsigned from 'selfsigned';
 import {
   ChaosConfig,
   MockServerConfig,
@@ -16,8 +19,54 @@ import { ResponseGenerator, ResponseContext, GeneratedResponse } from '../respon
 import { StreamEngine, StreamPlan } from '../response/StreamEngine.js';
 import { StatefulStore, executeStateful } from '../core/StatefulStore.js';
 import { responseStateManager } from '../state/ResponseStateManager.js';
+import {
+  ADMIN_REQUEST_BUFFER_LIMIT,
+  AdminApiHost,
+  AdminLogEntry,
+  handleAdminRequest,
+  isAdminPath,
+} from './AdminApi.js';
 
 export const CHAOS_DEFAULT_FAILURE_STATUS = 503;
+
+/** Self-signed certificate parameters — in-memory only, never written to disk. */
+export const SELF_SIGNED_KEY_SIZE = 2048;
+export const SELF_SIGNED_DAYS = 365;
+
+export interface HttpMockServerOptions {
+  /** Root that relative TLS paths resolve against. Defaults to process.cwd(). */
+  configRoot?: string;
+}
+
+export interface TlsMaterial {
+  key: string;
+  cert: string;
+}
+
+/**
+ * Generate an in-memory self-signed localhost certificate (CN=localhost, SANs
+ * for localhost / 127.0.0.1 / 0.0.0.0). Pure-JS via `selfsigned`, so no openssl
+ * dependency and nothing ever touches the filesystem.
+ */
+export function generateSelfSignedTls(): TlsMaterial {
+  const pems = selfsigned.generate([{ name: 'commonName', value: 'localhost' }], {
+    days: SELF_SIGNED_DAYS,
+    keySize: SELF_SIGNED_KEY_SIZE,
+    algorithm: 'sha256',
+    extensions: [
+      { name: 'basicConstraints', cA: false },
+      {
+        name: 'subjectAltName',
+        altNames: [
+          { type: 2, value: 'localhost' }, // DNS
+          { type: 7, ip: '127.0.0.1' }, // IP
+          { type: 7, ip: '0.0.0.0' },
+        ],
+      },
+    ],
+  });
+  return { key: pems.private, cert: pems.cert };
+}
 
 // Hard ceiling on a single live stream. The plan's own delays are capped at 5
 // minutes, but a stalled client (backpressure never draining) can stretch the
@@ -86,10 +135,27 @@ export class HttpMockServer implements IMockServer {
   // Kept as a constructor arg so every existing `new HttpMockServer(config)`
   // call remains byte-identical in behavior.
   private validator?: RequestValidator;
+  private configRoot: string;
 
-  constructor(config: MockServerConfig, validator?: RequestValidator) {
+  // --- Admin & Verification API runtime state (all cleared on start()) ---
+  // Newest-last ring buffer of the last ADMIN_REQUEST_BUFFER_LIMIT requests.
+  // Purely additive: `request:received` emission is untouched.
+  private requestBuffer: AdminLogEntry[] = [];
+  private routeHits: Map<string, number> = new Map();
+  // Runtime-only enabled overrides (never persisted); matching consults these.
+  private routeOverrides: Map<string, boolean> = new Map();
+  private chaosOverride: ChaosConfig | undefined;
+  private adminHost: AdminApiHost;
+
+  // Generated TLS material is cached per instance so a restart inside the same
+  // process keeps serving the same certificate the client already trusted.
+  private tlsCache: TlsMaterial | undefined;
+  private _selfSigned = false;
+
+  constructor(config: MockServerConfig, validator?: RequestValidator, opts?: HttpMockServerOptions) {
     this._config = config;
     this.validator = validator;
+    this.configRoot = opts?.configRoot ?? process.cwd();
     this._state = {
       id: config.id,
       status: 'stopped',
@@ -99,6 +165,7 @@ export class HttpMockServer implements IMockServer {
     this.requestMatcher = new RequestMatcher();
     this.responseGenerator = new ResponseGenerator();
     this.streamEngine = new StreamEngine();
+    this.adminHost = this.createAdminHost();
   }
 
   get id(): string {
@@ -111,6 +178,70 @@ export class HttpMockServer implements IMockServer {
 
   get state(): ServerRuntimeState {
     return this._state;
+  }
+
+  /** True once start() generated a self-signed certificate for this instance. */
+  get usesSelfSignedCert(): boolean {
+    return this._selfSigned;
+  }
+
+  /** The Admin API is on unless a server explicitly opts out. */
+  private get adminApiEnabled(): boolean {
+    return this._config.settings?.adminApi?.enabled !== false;
+  }
+
+  /**
+   * Narrow view of this server handed to the (pure) admin router. Getters so
+   * the router always sees live config/state without HttpMockServer having to
+   * expose its internals publicly.
+   */
+  private createAdminHost(): AdminApiHost {
+    // Arrow accessors, not a `this` alias: the router always reads live values.
+    const config = (): MockServerConfig => this._config;
+    const state = (): ServerRuntimeState => this._state;
+    const buffer = (): AdminLogEntry[] => this.requestBuffer;
+    return {
+      get id() {
+        return config().id;
+      },
+      get name() {
+        return config().name;
+      },
+      get port() {
+        return config().port;
+      },
+      get tls() {
+        return config().tls?.enabled === true;
+      },
+      get startedAt() {
+        return state().startedAt;
+      },
+      get requestCount() {
+        return state().requestCount;
+      },
+      get routes() {
+        return config().routes;
+      },
+      get requests() {
+        return buffer();
+      },
+      clearRequests: () => {
+        const cleared = this.requestBuffer.length;
+        this.requestBuffer = [];
+        return cleared;
+      },
+      hits: (routeId) => this.routeHits.get(routeId) ?? 0,
+      routeOverride: (routeId) => this.routeOverrides.get(routeId),
+      setRouteOverride: (routeId, enabled) => {
+        this.routeOverrides.set(routeId, enabled);
+      },
+      resetStateful: () => this.statefulStore.clear(),
+      resetSequences: () => responseStateManager.resetServer(this.id),
+      resetHits: () => this.routeHits.clear(),
+      setChaosOverride: (chaos) => {
+        this.chaosOverride = chaos;
+      },
+    };
   }
 
   /**
@@ -144,10 +275,19 @@ export class HttpMockServer implements IMockServer {
     // Stateful collections live for one server run
     this.statefulStore.clear();
 
+    // Admin API runtime state is per-run: buffer, hit counters, and both
+    // runtime-only overrides never survive a restart.
+    this.requestBuffer = [];
+    this.routeHits.clear();
+    this.routeOverrides.clear();
+    this.chaosOverride = undefined;
+
     try {
-      this.server = Fastify({
-        logger: false,
-      });
+      const tls = await this.resolveTls();
+
+      this.server = tls
+        ? (Fastify({ logger: false, https: tls }) as unknown as FastifyInstance)
+        : Fastify({ logger: false });
 
       // Configure CORS if enabled
       if (this._config.settings?.cors?.enabled) {
@@ -219,6 +359,10 @@ export class HttpMockServer implements IMockServer {
     this._config = config;
     this._state.port = config.port;
 
+    // Route ids may have changed underneath us — runtime-only enable/disable
+    // overrides do not survive a config edit.
+    this.routeOverrides.clear();
+
     // Restart if port changed and server was running
     if (wasRunning && portChanged) {
       await this.stop();
@@ -233,6 +377,58 @@ export class HttpMockServer implements IMockServer {
    */
   resetState(): void {
     this.statefulStore.clear();
+  }
+
+  /** Resolve a (possibly configRoot-relative) TLS path to an absolute one. */
+  private resolveTlsPath(value: string): string {
+    return isAbsolute(value) ? value : resolvePath(this.configRoot, value);
+  }
+
+  /**
+   * TLS material for this run, or undefined when the server is plain HTTP.
+   * Both paths ⇒ bring-your-own PEM; neither ⇒ a self-signed pair generated
+   * once and cached on the instance. Any failure throws so start()'s existing
+   * catch reports it through `server:error`.
+   */
+  private async resolveTls(): Promise<TlsMaterial | undefined> {
+    const tls = this._config.tls;
+    if (!tls?.enabled) {
+      this._selfSigned = false;
+      return undefined;
+    }
+
+    const { certPath, keyPath } = tls;
+    if ((certPath && !keyPath) || (!certPath && keyPath)) {
+      throw new Error('TLS requires both certPath and keyPath, or neither');
+    }
+
+    if (certPath && keyPath) {
+      this._selfSigned = false;
+      const cert = await this.readPem(certPath, 'certificate');
+      const key = await this.readPem(keyPath, 'private key');
+      return { key, cert };
+    }
+
+    if (!this.tlsCache) {
+      this.tlsCache = generateSelfSignedTls();
+    }
+    this._selfSigned = true;
+    return this.tlsCache;
+  }
+
+  private async readPem(configuredPath: string, label: string): Promise<string> {
+    const abs = this.resolveTlsPath(configuredPath);
+    let content: string;
+    try {
+      content = await readFile(abs, 'utf-8');
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`TLS ${label} could not be read: ${abs}: ${reason}`);
+    }
+    if (!content.includes('-----BEGIN')) {
+      throw new Error(`TLS ${label} could not be read: ${abs}: not a PEM file`);
+    }
+    return content;
   }
 
   /**
@@ -275,12 +471,31 @@ export class HttpMockServer implements IMockServer {
    */
   private async handleRequest(request: FastifyRequest, reply: FastifyReply): Promise<void> {
     const startTime = Date.now();
+    const path = request.url.split('?')[0];
+
+    // The Admin API is consulted BEFORE anything else: admin traffic is never
+    // matched, counted, buffered, logged, delayed, or failed by chaos. With
+    // `adminApi: { enabled: false }` this branch is skipped entirely and
+    // /__mocklify/* falls through to the normal (mock-404) flow.
+    if (this.adminApiEnabled && isAdminPath(path)) {
+      const result = handleAdminRequest(this.adminHost, {
+        method: request.method,
+        path,
+        query: request.query as Record<string, string | string[] | undefined>,
+        body: request.body,
+      });
+      reply.status(result.statusCode);
+      reply.header('Content-Type', 'application/json; charset=utf-8');
+      reply.send(result.body);
+      return;
+    }
+
     this._state.requestCount++;
 
     // Build request info
     const requestInfo: RequestInfo = {
       method: request.method,
-      path: request.url.split('?')[0],
+      path,
       headers: request.headers as Record<string, string | string[] | undefined>,
       query: request.query as Record<string, string | string[] | undefined>,
       body: request.body,
@@ -295,8 +510,11 @@ export class HttpMockServer implements IMockServer {
     // is on (decideChaos no-ops on !enabled). Unmatched (404) requests use
     // server.chaos. Matching is pure and side-effect free, so running it before
     // the chaos short-circuit is safe. decideChaos stays pure/seedable/unchanged.
-    const matchResult = this.requestMatcher.match(requestInfo, this._config.routes);
-    const effectiveChaos = matchResult.route?.chaos ?? this._config.chaos;
+    const matchResult = this.requestMatcher.match(requestInfo, this.effectiveRoutes());
+    // Runtime chaos (PUT /__mocklify/chaos) stands in for the server-level
+    // config; a route's own override still wins, as before.
+    const effectiveChaos =
+      matchResult.route?.chaos ?? this.chaosOverride ?? this._config.chaos;
 
     // Chaos simulation: optional extra latency, then a possible short-circuit
     // failure before any response generation. No-op unless chaos.enabled.
@@ -329,13 +547,18 @@ export class HttpMockServer implements IMockServer {
         },
         matched: false,
       };
-      this.emit({ type: 'request:received', serverId: this.id, entry: chaosEntry as RequestLogEntry });
+      this.recordRequest(chaosEntry);
       return;
     }
 
     let logEntry: Omit<RequestLogEntry, 'id'>;
 
     if (matchResult.matched && matchResult.route) {
+      // Per-route hit counter for GET /__mocklify/routes. Counted once a route
+      // wins the match, whatever the response turns out to be.
+      const routeId = matchResult.route.id;
+      this.routeHits.set(routeId, (this.routeHits.get(routeId) ?? 0) + 1);
+
       // Contract validation runs on the matched route BEFORE response generation.
       // `this.validator` is injected only when contract mode !== 'off', so its
       // mere presence gates all overhead. `enforce` short-circuits with a 400;
@@ -385,7 +608,7 @@ export class HttpMockServer implements IMockServer {
             matched: true,
             validation,
           };
-          this.emit({ type: 'request:received', serverId: this.id, entry: logEntry as RequestLogEntry });
+          this.recordRequest(logEntry);
           return;
         }
       }
@@ -422,7 +645,7 @@ export class HttpMockServer implements IMockServer {
             validation,
             error
           );
-          this.emit({ type: 'request:received', serverId: this.id, entry: entry as RequestLogEntry });
+          this.recordRequest(entry);
           return;
         }
 
@@ -531,7 +754,39 @@ export class HttpMockServer implements IMockServer {
     }
 
     // Emit request event
-    this.emit({ type: 'request:received', serverId: this.id, entry: logEntry as RequestLogEntry });
+    this.recordRequest(logEntry);
+  }
+
+  /**
+   * The single place a finished request is published: appended to the admin
+   * ring buffer (newest last, capped) and emitted as `request:received` exactly
+   * as before. Every terminal path — matched, 404, chaos, contract-enforce,
+   * stream — goes through here, so the buffer and the logs never diverge.
+   */
+  private recordRequest(entry: Omit<RequestLogEntry, 'id'>): void {
+    this.requestBuffer.push(entry);
+    if (this.requestBuffer.length > ADMIN_REQUEST_BUFFER_LIMIT) {
+      this.requestBuffer.splice(0, this.requestBuffer.length - ADMIN_REQUEST_BUFFER_LIMIT);
+    }
+    this.emit({ type: 'request:received', serverId: this.id, entry: entry as RequestLogEntry });
+  }
+
+  /**
+   * Routes as matching should see them: a runtime override from
+   * `PATCH /__mocklify/routes/:id` replaces the configured `enabled` flag.
+   * Returns the config array untouched when no override is active, so the
+   * common path allocates nothing.
+   */
+  private effectiveRoutes(): RouteConfig[] {
+    if (this.routeOverrides.size === 0) {
+      return this._config.routes;
+    }
+    return this._config.routes.map((route) => {
+      const override = this.routeOverrides.get(route.id);
+      return override === undefined || override === route.enabled
+        ? route
+        : { ...route, enabled: override };
+    });
   }
 
   /**
@@ -653,7 +908,7 @@ export class HttpMockServer implements IMockServer {
           matched: true,
           validation,
         };
-        this.emit({ type: 'request:received', serverId: this.id, entry: entry as RequestLogEntry });
+        this.recordRequest(entry);
         resolve();
       };
 

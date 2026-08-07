@@ -21,6 +21,7 @@ import Contracts from './pages/Contracts';
 import Diagnostics from './pages/Diagnostics';
 import Chaos from './pages/Chaos';
 import Stateful from './pages/Stateful';
+import AdminApi from './pages/AdminApi';
 
 function App() {
   return (
@@ -37,6 +38,7 @@ function App() {
         <Route path="streaming" element={<Streaming />} />
         <Route path="chaos" element={<Chaos />} />
         <Route path="stateful" element={<Stateful />} />
+        <Route path="admin-api" element={<AdminApi />} />
         <Route path="contracts" element={<Contracts />} />
         <Route path="proxy" element={<Proxy />} />
         <Route path="graphql" element={<GraphQL />} />

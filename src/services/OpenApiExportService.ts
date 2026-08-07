@@ -3,6 +3,7 @@ import {
   RouteConfig,
   ResponseConfig,
   HttpMethod,
+  serverBaseUrl,
 } from '../types/core.js';
 
 interface OpenApiSpec {
@@ -90,7 +91,7 @@ export class OpenApiExportService {
       },
       servers: [
         {
-          url: `http://localhost:${server.port}`,
+          url: `${serverBaseUrl(server)}`,
           description: 'Mocklify mock server',
         },
       ],

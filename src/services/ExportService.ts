@@ -77,7 +77,7 @@ export class ExportService {
   /**
    * Export request logs to HAR format
    */
-  exportLogsToHar(logs: RequestLogEntry[], serverPort: number = 3000): HarLog {
+  exportLogsToHar(logs: RequestLogEntry[], serverPort: number = 3000, secure = false): HarLog {
     const entries: HarEntry[] = logs.map((log) => ({
       startedDateTime: log.timestamp instanceof Date 
         ? log.timestamp.toISOString() 
@@ -85,7 +85,7 @@ export class ExportService {
       time: log.response.duration,
       request: {
         method: log.request.method,
-        url: `http://localhost:${serverPort}${log.request.url}`,
+        url: `${secure ? 'https' : 'http'}://localhost:${serverPort}${log.request.url}`,
         httpVersion: 'HTTP/1.1',
         headers: Object.entries(log.request.headers)
           .filter(([, v]) => v !== undefined)
@@ -148,7 +148,7 @@ export class ExportService {
   /**
    * Export request log to cURL command
    */
-  exportLogToCurl(log: RequestLogEntry, serverPort: number = 3000): string {
+  exportLogToCurl(log: RequestLogEntry, serverPort: number = 3000, secure = false): string {
     const parts: string[] = ['curl'];
 
     // Method
@@ -173,7 +173,7 @@ export class ExportService {
     }
 
     // URL
-    parts.push(shellQuote(`http://localhost:${serverPort}${log.request.url}`));
+    parts.push(shellQuote(`${secure ? 'https' : 'http'}://localhost:${serverPort}${log.request.url}`));
 
     return parts.join(' \\\n  ');
   }
@@ -181,8 +181,8 @@ export class ExportService {
   /**
    * Export multiple logs to cURL commands
    */
-  exportLogsToCurl(logs: RequestLogEntry[], serverPort: number = 3000): string {
-    return logs.map((log) => this.exportLogToCurl(log, serverPort)).join('\n\n');
+  exportLogsToCurl(logs: RequestLogEntry[], serverPort: number = 3000, secure = false): string {
+    return logs.map((log) => this.exportLogToCurl(log, serverPort, secure)).join('\n\n');
   }
 
   /**

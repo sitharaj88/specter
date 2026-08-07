@@ -4,6 +4,7 @@ import type {
   RequestLogEntry,
   ServerRuntimeState,
 } from '../../types/core.js';
+import { serverBaseUrl } from '../../types/core.js';
 import type { AiToolDefinition, AiToolExecutor } from '../providers/types.js';
 import { MockGenerator, ROUTES_JSON_SCHEMA } from '../MockGenerator.js';
 
@@ -337,7 +338,7 @@ export function createServerToolBelt(options: ServerToolBeltOptions): ServerTool
       port: server.port,
       protocol: server.protocol,
       status: host.getServerState(server.id)?.status ?? 'stopped',
-      baseUrl: `http://localhost:${server.port}`,
+      baseUrl: `${serverBaseUrl(server)}`,
       routes: server.routes.map((route) => ({
         id: route.id,
         method: route.method,
@@ -638,12 +639,17 @@ export function createServerToolBelt(options: ServerToolBeltOptions): ServerTool
       return serverNotFound(input.server);
     }
     if (host.getServerState(server.id)?.status === 'running') {
-      return `"${server.name}" is already running at http://localhost:${server.port}.`;
+      return `"${server.name}" is already running at ${serverBaseUrl(server)}.`;
     }
     const ok = await confirm({
       title: `Start mock server "${server.name}"`,
-      detail: `It will listen on http://localhost:${server.port}.`,
-      change: { kind: 'start_server', serverName: server.name, port: server.port },
+      detail: `It will listen on ${serverBaseUrl(server)}.`,
+      change: {
+        kind: 'start_server',
+        serverName: server.name,
+        port: server.port,
+        tls: server.tls?.enabled === true,
+      },
     });
     if (!ok) {
       return MUTATION_DENIED_MESSAGE;
@@ -654,9 +660,9 @@ export function createServerToolBelt(options: ServerToolBeltOptions): ServerTool
       kind: 'start_server',
       serverId: server.id,
       serverName: server.name,
-      summary: `Started "${server.name}" at http://localhost:${server.port}`,
+      summary: `Started "${server.name}" at ${serverBaseUrl(server)}`,
     });
-    return `"${server.name}" is running at http://localhost:${server.port}.`;
+    return `"${server.name}" is running at ${serverBaseUrl(server)}.`;
   };
 
   const stopServerTool = async (input: Record<string, unknown>): Promise<string> => {
@@ -669,8 +675,13 @@ export function createServerToolBelt(options: ServerToolBeltOptions): ServerTool
     }
     const ok = await confirm({
       title: `Stop mock server "${server.name}"`,
-      detail: `Requests to http://localhost:${server.port} will no longer be served.`,
-      change: { kind: 'stop_server', serverName: server.name, port: server.port },
+      detail: `Requests to ${serverBaseUrl(server)} will no longer be served.`,
+      change: {
+        kind: 'stop_server',
+        serverName: server.name,
+        port: server.port,
+        tls: server.tls?.enabled === true,
+      },
     });
     if (!ok) {
       return MUTATION_DENIED_MESSAGE;
@@ -1152,7 +1163,7 @@ const TOOL_DEFINITIONS: AiToolDefinition[] = [
   },
   {
     name: 'start_server',
-    description: `Start a mock server so it serves its routes at http://localhost:<port>. ${APPROVAL_NOTE}`,
+    description: `Start a mock server so it serves its routes at http(s)://localhost:<port>. ${APPROVAL_NOTE}`,
     inputSchema: {
       type: 'object',
       properties: {

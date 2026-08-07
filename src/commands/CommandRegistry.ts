@@ -5,7 +5,7 @@ import {
   ServerTreeItem,
   RouteTreeItem,
 } from '../views/TreeViewProvider.js';
-import { HttpMethod } from '../types/core.js';
+import { HttpMethod, serverBaseUrl } from '../types/core.js';
 import { SERVER_TEMPLATES } from '../templates/llmSimulators.js';
 
 export class CommandRegistry {
@@ -163,7 +163,7 @@ export class CommandRegistry {
       if (choice === 'Start Now') {
         await this.manager.startServer(server.id);
         vscode.window.showInformationMessage(
-          `Mocklify: "${server.name}" running at http://localhost:${server.port}`
+          `Mocklify: "${server.name}" running at ${serverBaseUrl(server)}`
         );
       }
     } catch (error) {
@@ -648,7 +648,7 @@ export class CommandRegistry {
       } else {
         const logs = this.manager.getLogEntries(serverId);
         const exportService = this.manager.getExportService();
-        const content = exportService.exportLogsToCurl(logs, server.port);
+        const content = exportService.exportLogsToCurl(logs, server.port, server.tls?.enabled === true);
         await exportService.exportToFile(saveUri.fsPath, content);
       }
       vscode.window.showInformationMessage(`Mocklify: Exported request logs`);

@@ -231,6 +231,15 @@ export interface RequestValidator {
   validate(req: ValidatedRequest, route: RouteConfig): ValidationResult;
 }
 
+// TLS — per-server HTTPS. Omitted certPath/keyPath ⇒ a self-signed localhost
+// certificate is generated in-memory at server start (never written to disk).
+export const TlsConfigSchema = z.object({
+  enabled: z.boolean(),
+  certPath: z.string().min(1).optional(), // PEM; relative paths resolve against the config root
+  keyPath: z.string().min(1).optional(),
+});
+export type TlsConfig = z.infer<typeof TlsConfigSchema>;
+
 // Environment Configuration
 export const EnvironmentConfigSchema = z.object({
   name: z.string(),
@@ -255,6 +264,8 @@ export const ServerSettingsSchema = z.object({
       includeBody: z.boolean().optional(),
     })
     .optional(),
+  // Runtime Admin & Verification API mounted at /__mocklify. ABSENT ⇒ ENABLED.
+  adminApi: z.object({ enabled: z.boolean() }).optional(),
 });
 export type ServerSettings = z.infer<typeof ServerSettingsSchema>;
 
@@ -272,11 +283,21 @@ export const MockServerConfigSchema = z.object({
   routes: z.array(RouteConfigSchema),
   settings: ServerSettingsSchema.optional(),
   chaos: ChaosConfigSchema.optional(),
+  tls: TlsConfigSchema.optional(),
   contract: ContractConfigSchema.optional(),
   createdAt: z.string().datetime().optional(),
   updatedAt: z.string().datetime().optional(),
 });
 export type MockServerConfig = z.infer<typeof MockServerConfigSchema>;
+
+/**
+ * Display base URL for a server: `https://` whenever TLS is enabled. Every
+ * place that renders a server's address (tree view, dashboard, CLI table, AI
+ * tool output) goes through this so HTTPS servers never show an http:// URL.
+ */
+export function serverBaseUrl(config: MockServerConfig): string {
+  return `${config.tls?.enabled ? 'https' : 'http'}://localhost:${config.port}`;
+}
 
 // Server Runtime State
 export interface ServerRuntimeState {

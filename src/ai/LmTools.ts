@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { MockServerManager } from '../core/MockServerManager.js';
-import { MockServerConfig, HttpMethod } from '../types/core.js';
+import { MockServerConfig, HttpMethod, serverBaseUrl } from '../types/core.js';
 
 /**
  * Language Model Tools exposed to GitHub Copilot agent mode. With these
@@ -61,7 +61,7 @@ class ListServersTool implements vscode.LanguageModelTool<Record<string, never>>
         port: s.port,
         protocol: s.protocol,
         status: state?.status ?? 'stopped',
-        baseUrl: `http://localhost:${s.port}`,
+        baseUrl: `${serverBaseUrl(s)}`,
         routes: s.routes.map((r) => ({
           method: r.method,
           path: r.path,
@@ -153,7 +153,7 @@ class AddRouteTool implements vscode.LanguageModelTool<AddRouteInput> {
     });
 
     return textResult(
-      `Added route ${method} ${input.path} (id: ${route.id}) to server "${server.name}". Base URL: http://localhost:${server.port}`
+      `Added route ${method} ${input.path} (id: ${route.id}) to server "${server.name}". Base URL: ${serverBaseUrl(server)}`
     );
   }
 }
@@ -186,7 +186,7 @@ class StartStopServerTool implements vscode.LanguageModelTool<ServerRefInput> {
 
     if (this.action === 'start') {
       await this.manager.startServer(server.id);
-      return textResult(`Server "${server.name}" is running at http://localhost:${server.port}`);
+      return textResult(`Server "${server.name}" is running at ${serverBaseUrl(server)}`);
     }
 
     await this.manager.stopServer(server.id);

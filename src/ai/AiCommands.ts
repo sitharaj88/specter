@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { MockServerManager } from '../core/MockServerManager.js';
-import { MockServerConfig } from '../types/core.js';
+import { MockServerConfig, serverBaseUrl } from '../types/core.js';
 import { OpenApiExportService } from '../services/OpenApiExportService.js';
 import { buildApiDocsHtml, buildConfluenceStorageXhtml } from '../services/DocsExportService.js';
 import {
@@ -290,7 +290,7 @@ export function registerAiCommands(
           if (confirm === 'Create & Start') {
             await manager.startServer(server.id);
             vscode.window.showInformationMessage(
-              `Mocklify: "${server.name}" running at http://localhost:${server.port}`
+              `Mocklify: "${server.name}" running at ${serverBaseUrl(server)}`
             );
           } else {
             vscode.window.showInformationMessage(`Mocklify: Created "${server.name}".`);
@@ -510,7 +510,7 @@ export function registerAiCommands(
           if (confirm === 'Create & Start') {
             await manager.startServer(server.id);
             vscode.window.showInformationMessage(
-              `Mocklify: "${server.name}" running at http://localhost:${server.port}`
+              `Mocklify: "${server.name}" running at ${serverBaseUrl(server)}`
             );
           } else {
             vscode.window.showInformationMessage(`Mocklify: Created "${server.name}".`);
@@ -733,7 +733,7 @@ export function registerAiCommands(
           if (confirm === 'Create & Start') {
             await manager.startServer(server.id);
             vscode.window.showInformationMessage(
-              `Mocklify: "${server.name}" running at http://localhost:${server.port} — point your app's base URL there.`
+              `Mocklify: "${server.name}" running at ${serverBaseUrl(server)} — point your app's base URL there.`
             );
           } else {
             vscode.window.showInformationMessage(`Mocklify: Created "${server.name}".`);
@@ -821,7 +821,7 @@ export function registerAiCommands(
           if (confirm === 'Create & Start') {
             await manager.startServer(server.id);
             vscode.window.showInformationMessage(
-              `Mocklify: "${server.name}" running at http://localhost:${server.port} — point your app's base URL there.`
+              `Mocklify: "${server.name}" running at ${serverBaseUrl(server)} — point your app's base URL there.`
             );
           } else {
             vscode.window.showInformationMessage(`Mocklify: Created "${server.name}".`);

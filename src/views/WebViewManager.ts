@@ -1250,11 +1250,15 @@ export class WebViewManager {
       
       if (format === 'curl') {
         const server = serverId ? await this.manager.getServer(serverId) : null;
-        content = exportService.exportLogsToCurl(logs, server?.port || 3000);
+        content = exportService.exportLogsToCurl(logs, server?.port || 3000, server?.tls?.enabled === true);
         extension = 'sh';
       } else {
         const server = serverId ? await this.manager.getServer(serverId) : null;
-        content = JSON.stringify(exportService.exportLogsToHar(logs, server?.port), null, 2);
+        content = JSON.stringify(
+          exportService.exportLogsToHar(logs, server?.port, server?.tls?.enabled === true),
+          null,
+          2
+        );
         extension = 'har';
       }
       

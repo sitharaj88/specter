@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useStore, postMessage } from '../store';
 import { Button } from './ui';
-import { cn } from '../lib/utils';
+import { cn, serverBaseUrl } from '../lib/utils';
 
 const SUGGESTIONS = [
   'E-commerce API with products, carts, and orders',
@@ -28,7 +28,7 @@ const SUGGESTIONS = [
  * server (powered by GitHub Copilot on the extension side).
  */
 export function AiCreatePanel() {
-  const { aiGeneration, setAiGeneration, setSelectedServerId, setActiveView } = useStore();
+  const { aiGeneration, servers, setAiGeneration, setSelectedServerId, setActiveView } = useStore();
   const [description, setDescription] = useState('');
   const [autoStart, setAutoStart] = useState(true);
   const [questionAnswer, setQuestionAnswer] = useState('');
@@ -325,12 +325,15 @@ export function AiCreatePanel() {
                   Created <strong>{aiGeneration.servers.length} mock servers</strong> — one per
                   API surface:
                   <span className="block mt-1">
-                    {aiGeneration.servers.map((s) => (
-                      <span key={s.serverId} className="block text-xs">
-                        <strong>{s.serverName}</strong> · {s.routeCount} routes at{' '}
-                        <span className="font-mono">localhost:{s.port}</span>
-                      </span>
-                    ))}
+                    {aiGeneration.servers.map((s) => {
+                      const full = servers.find((sv) => sv.id === s.serverId);
+                      return (
+                        <span key={s.serverId} className="block text-xs">
+                          <strong>{s.serverName}</strong> · {s.routeCount} routes at{' '}
+                          <span className="font-mono">{serverBaseUrl(full ?? { port: s.port })}</span>
+                        </span>
+                      );
+                    })}
                   </span>
                 </>
               ) : aiGeneration.serverName ? (
@@ -340,7 +343,14 @@ export function AiCreatePanel() {
                   {aiGeneration.port ? (
                     <>
                       {' '}
-                      at <span className="font-mono">localhost:{aiGeneration.port}</span>
+                      at{' '}
+                      <span className="font-mono">
+                        {serverBaseUrl(
+                          servers.find((sv) => sv.id === aiGeneration.serverId) ?? {
+                            port: aiGeneration.port,
+                          }
+                        )}
+                      </span>
                     </>
                   ) : null}
                 </>

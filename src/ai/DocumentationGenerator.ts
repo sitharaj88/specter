@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { MockServerConfig } from '../types/core.js';
+import { MockServerConfig, serverBaseUrl } from '../types/core.js';
 import { DocsService } from '../services/DocsService.js';
 import { OpenApiExportService } from '../services/OpenApiExportService.js';
 import { AiService } from './AiService.js';
@@ -83,7 +83,7 @@ export class DocumentationGenerator {
 Below is the complete, factual reference documentation and OpenAPI spec for a mock API server. Rewrite it as polished developer documentation in Markdown.
 
 Requirements:
-- Start with a title, a one-paragraph overview of what this API does (infer the domain from the endpoints), and a Quick Start section showing how to call the API at http://localhost:${server.port}.
+- Start with a title, a one-paragraph overview of what this API does (infer the domain from the endpoints), and a Quick Start section showing how to call the API at ${serverBaseUrl(server)}.
 - Document EVERY endpoint from the reference — do not invent endpoints that are not listed, and do not omit any.
 - For each endpoint: a clear description of its purpose, parameters, the example response shown in the reference, and a curl example.
 - Add an "Error Handling" section if error routes (4xx/5xx) exist.

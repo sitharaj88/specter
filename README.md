@@ -61,6 +61,8 @@
 - **Request Matching** - Match by headers, query params, and body content
 - **Response Delays** - Simulate network latency with fixed or random delays
 - **Hot Reload** - Changes apply instantly without server restart
+- **HTTPS/TLS** - Serve any HTTP mock server over TLS: bring your own PEM cert/key, or leave both empty and Mocklify generates a self-signed `localhost` certificate automatically at startup (`curl -k` or trust it)
+- **Admin & Verification API** - Every running HTTP server exposes a WireMock-style REST API at `/__mocklify` (on by default) to inspect recent requests, assert call counts for test assertions, toggle routes at runtime, reset state, and override chaos — usable from any test framework over plain HTTP
 
 ### 🔌 Protocol Support
 
@@ -444,6 +446,63 @@ Create WebSocket event handlers:
   ]
 }
 ```
+
+### HTTPS/TLS
+
+Enable **HTTPS / TLS** on an HTTP server's settings (dashboard server modal, or the `tls` block in `servers.json`):
+
+```json
+{
+  "tls": {
+    "enabled": true,
+    "certPath": "certs/localhost.pem",
+    "keyPath": "certs/localhost-key.pem"
+  }
+}
+```
+
+Omit `certPath`/`keyPath` (or leave the fields blank in the dashboard) and Mocklify generates a self-signed `localhost` certificate in memory at server start — no files written, valid for `localhost` and `127.0.0.1`. Every URL Mocklify shows for that server (tree view, dashboard, CLI output, generated docs) switches to `https://`; test against a self-signed cert with `curl -k` or by trusting the certificate. GraphQL and WebSocket servers don't support TLS in this release.
+
+### Verify Calls from Your Tests (Admin API)
+
+Every running HTTP mock server exposes a small WireMock-style REST API at `/__mocklify` — on by default, and completely invisible to your mocks (admin calls are never matched, logged, chaos-affected, or counted). Assert what your app under test actually called, from any test framework, with a plain HTTP request:
+
+```bash
+curl -X POST http://localhost:3000/__mocklify/verify \
+  -H "Content-Type: application/json" \
+  -d '{ "method": "POST", "path": "/api/orders", "atLeast": 1 }'
+```
+
+```json
+{
+  "pass": true,
+  "count": 1,
+  "expected": { "atLeast": 1 },
+  "requests": [
+    {
+      "timestamp": "2026-08-07T10:15:32.120Z",
+      "routeId": "route_abc123",
+      "request": {
+        "method": "POST",
+        "path": "/api/orders",
+        "url": "/api/orders",
+        "headers": { "content-type": "application/json" },
+        "query": {},
+        "body": { "sku": "WIDGET-1", "qty": 2 }
+      },
+      "response": {
+        "statusCode": 201,
+        "headers": { "content-type": "application/json" },
+        "body": { "id": "ord_1" },
+        "duration": 4
+      },
+      "matched": true
+    }
+  ]
+}
+```
+
+`path` matches exactly, an Express-style `:param` segment, or a trailing `*` wildcard; omit `atLeast`/`atMost`/`exactly` and Mocklify defaults to "was it called at least once". Other endpoints cover inspecting the raw request log (`GET /requests`), clearing it (`DELETE /requests`), listing routes with hit counts (`GET /routes`), flipping a route on/off at runtime for scenario tests (`PATCH /routes/:id`), resetting stateful data/sequences/hit counters (`POST /state/reset`), and overriding chaos for the duration of a test run (`PUT`/`DELETE /chaos`). See the [Admin & Verification API docs](https://sitharaj88.github.io/mocklify/admin-api) for the full endpoint reference. Turn it off per server with `"settings": { "adminApi": { "enabled": false } }`.
 
 ---
 

@@ -1,4 +1,4 @@
-import { IMockServer, MockServerConfig, RequestLogEntry } from '../types/core.js';
+import { IMockServer, MockServerConfig, RequestLogEntry, serverBaseUrl } from '../types/core.js';
 import { HttpMockServer } from '../servers/HttpMockServer.js';
 import { GraphQLMockServer } from '../servers/GraphQLMockServer.js';
 import { createRequestValidator } from '../services/ContractValidator.js';
@@ -53,7 +53,9 @@ function createInstance(
       const validator = config.contract
         ? createRequestValidator(config.contract, { workspaceRoot })
         : undefined;
-      return new HttpMockServer(config, validator);
+      // Relative TLS cert/key paths resolve against the directory holding
+      // servers.json — the same root contract specs use.
+      return new HttpMockServer(config, validator, { configRoot: workspaceRoot });
     }
   }
 }
@@ -122,6 +124,10 @@ export async function startSelectedServers(
       throw error;
     }
 
+    if (instance instanceof HttpMockServer && instance.usesSelfSignedCert) {
+      io.log(`${config.name}: self-signed certificate — use curl -k or trust it`);
+    }
+
     running.push({ config, instance });
   }
 
@@ -146,7 +152,7 @@ export function formatServerTable(running: RunningServer[]): string {
     // Servers bind 0.0.0.0 (see HttpMockServer.start); localhost is how you
     // reach them locally, but they are NOT loopback-only — see the network
     // warning printed alongside this table.
-    url: `http://localhost:${r.config.port}`,
+    url: serverBaseUrl(r.config),
   }));
 
   const headers = { name: 'NAME', protocol: 'PROTOCOL', port: 'PORT', routes: 'ROUTES', url: 'URL' };

@@ -126,7 +126,7 @@ export function ChatConfirmDiff({ change }: { change: ChatConfirmChange }): JSX.
           {change.kind === 'start_server' ? 'Start' : 'Stop'}{' '}
           <span className="font-mono text-surface-200">{change.serverName}</span>
           {change.port !== undefined && (
-            <> — <span className="font-mono">http://localhost:{change.port}</span></>
+            <> — <span className="font-mono">{change.tls ? 'https' : 'http'}://localhost:{change.port}</span></>
           )}
         </div>
       );

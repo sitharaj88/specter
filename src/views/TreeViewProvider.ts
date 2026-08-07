@@ -1,5 +1,11 @@
 import * as vscode from 'vscode';
-import { MockServerConfig, RouteConfig, ServerRuntimeState, HttpMethod } from '../types/core.js';
+import {
+  MockServerConfig,
+  RouteConfig,
+  ServerRuntimeState,
+  HttpMethod,
+  serverBaseUrl,
+} from '../types/core.js';
 import { MockServerManager } from '../core/MockServerManager.js';
 
 export type TreeItemType = 'server' | 'route' | 'routes-folder';
@@ -160,7 +166,7 @@ export class MockServerTreeViewProvider
   ): vscode.MarkdownString {
     const md = new vscode.MarkdownString();
     md.appendMarkdown(`### ${config.name}\n\n`);
-    md.appendMarkdown(`**Port:** ${config.port}\n\n`);
+    md.appendMarkdown(`**Base URL:** ${serverBaseUrl(config)}\n\n`);
     md.appendMarkdown(`**Protocol:** ${config.protocol}\n\n`);
     md.appendMarkdown(`**Status:** ${state?.status || 'stopped'}\n\n`);
     md.appendMarkdown(`**Routes:** ${config.routes.length}\n\n`);

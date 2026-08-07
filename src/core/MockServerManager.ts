@@ -578,7 +578,11 @@ export class MockServerManager {
         // Contract validation is HTTP-only. A validator is built (and the spec
         // watched) only when contract mode !== 'off'; otherwise the engine runs
         // byte-identical to before with zero validation overhead.
-        server = new HttpMockServer(config, this.buildContractValidator(config));
+        // configRoot: relative TLS cert/key paths resolve against the workspace
+        // root (the .mocklify parent), like contract spec paths do.
+        server = new HttpMockServer(config, this.buildContractValidator(config), {
+          configRoot: this.workspaceRoot,
+        });
         break;
     }
 
@@ -698,7 +702,7 @@ export class MockServerManager {
   async exportLogsToHar(serverId: string, filePath: string): Promise<void> {
     const server = await this.getServer(serverId);
     const logs = this.getLogEntries(serverId);
-    const har = this.exportService.exportLogsToHar(logs, server?.port);
+    const har = this.exportService.exportLogsToHar(logs, server?.port, server?.tls?.enabled === true);
     await this.exportService.exportToFile(filePath, har);
   }
 

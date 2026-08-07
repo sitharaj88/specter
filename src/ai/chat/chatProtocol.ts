@@ -141,6 +141,8 @@ export interface ChatConfirmChange {
   kind: ChatConfirmChangeKind;
   serverName: string;
   port?: number;
+  /** True when the server has TLS enabled, so URL previews render https://. */
+  tls?: boolean;
   protocol?: string;
   routes?: ChatRouteSnapshot[];
   before?: ChatRouteSnapshot;
@@ -399,6 +401,7 @@ export function sanitizeConfirmChange(raw: ConfirmChange): ChatConfirmChange | u
     kind: raw.kind,
     serverName: clampLine(String(raw.serverName ?? ''), CHAT_CONFIRM_NAME_MAX_CHARS),
     ...(port !== undefined ? { port } : {}),
+    ...(raw.tls === true ? { tls: true } : {}),
     ...(typeof raw.protocol === 'string' ? { protocol: clampLine(raw.protocol, 20) } : {}),
     ...(Array.isArray(raw.routes)
       ? { routes: raw.routes.slice(0, CHAT_CONFIRM_ROUTES_MAX).map(sanitizeRouteSnapshot) }

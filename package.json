@@ -2,7 +2,7 @@
   "name": "mocklify",
   "displayName": "Mocklify",
   "description": "AI-powered API mocking for VS Code. Design mock servers in plain English with GitHub Copilot, Claude, OpenAI, or Gemini; import OpenAPI/Swagger specs; simulate chaos and stateful CRUD flows; generate API documentation; and let Copilot agent mode drive your mocks.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "sitharaj",
   "icon": "resources/icon.png",
   "license": "Apache-2.0",
@@ -37,7 +37,10 @@
     "sse",
     "streaming",
     "llm",
-    "simulator"
+    "simulator",
+    "https",
+    "tls",
+    "verification"
   ],
   "activationEvents": [
     "workspaceContains:.mocklify"
@@ -794,6 +797,7 @@
     "@langchain/langgraph": "~1.4.7",
     "fastify": "^4.24.0",
     "handlebars": "^4.7.8",
+    "selfsigned": "^2.4.1",
     "uuid": "^9.0.1",
     "ws": "^8.14.0",
     "yaml": "^2.3.0",

@@ -2,6 +2,20 @@
 
 All notable changes to the "Mocklify" extension will be documented in this file.
 
+## [0.7.0] - 2026-08-07
+
+HTTPS/TLS and a WireMock-style Admin & Verification API, for `http`-protocol mock servers in both the extension and the headless CLI.
+
+### Added
+
+- **HTTPS/TLS per server** — a `tls: { enabled, certPath?, keyPath? }` block on any `http`-protocol server. Bring your own PEM `certPath`/`keyPath` (relative paths resolve against the config root — the workspace root in the extension, the directory holding `servers.json` in the CLI), or leave both empty and Mocklify generates a self-signed localhost certificate (2048-bit, 365-day, SANs `localhost` / `127.0.0.1` / `0.0.0.0`) in memory at server start — nothing touches disk, and the pair is cached on the instance so a restart within the same process reuses it. A missing/unreadable cert file, or only one of the two paths set, fails the server start with a clear error instead of a silent HTTP fallback. The dashboard server modal gets a **HTTPS / TLS** section (toggle, cert/key path inputs, "leave both empty to auto-generate" helper text), and a shield icon marks HTTPS servers in the server list. Every base URL Mocklify renders or prints — tree view, status bar, dashboard, AI tool output, generated docs/exports (curl examples, HAR), and CLI `serve` output — now shows `https://` for TLS servers; use `curl -k` (or trust the generated cert) against the self-signed case. `mocklify serve` prints a one-line notice when it generates a self-signed certificate
+- **Admin & Verification API** — a WireMock-style REST API mounted at `/__mocklify` on every running HTTP mock server, on by default (`settings.adminApi: { enabled: false }` turns it off per server). Admin traffic is invisible to mocks: it is never route-matched, never subject to chaos/delay/contract validation, and never written to the request log or counted in `requestCount` — so assertions against it can't be thrown off by your own test harness pinging it. Endpoints: `GET /health` (id, name, port, tls, startedAt, uptimeMs, requestCount); `GET /requests?method=&path=&matched=&limit=` (last 1000 requests, newest first, `limit` default 100 / max 1000); `DELETE /requests` (clears the buffer, keeps hit counters); `POST /verify` (assert call counts by `method`/`path`/`bodyContains`/`headers`/`query` with `atLeast`/`atMost`/`exactly` bounds — omit all three and it defaults to `atLeast: 1` — returns `pass`, `count`, and up to 10 sample matches, ideal for asserting calls from any test framework over plain HTTP); `GET /routes` (every route's effective `enabled` state, hit counter, and whether a runtime override is active); `PATCH /routes/:id { enabled }` (a runtime-only scenario toggle for switching a disabled failure route on mid-test); `POST /state/reset { scope }` (`stateful` | `sequences` | `hits` | `all`, default `all`); and `PUT`/`DELETE /chaos` (a runtime chaos override that replaces the server's configured chaos until reverted or the server restarts, with route-level chaos overrides still taking precedence). Path filters for `requests`/`verify` support exact match, Express-style `:param` segments, and a trailing `*` wildcard matching one or more deeper segments. The dashboard server modal gets an **Admin API** toggle (default on) showing the server's `/__mocklify` URL with a copy button
+
+### Known limitations
+
+- Both features are `http`-protocol only in 0.7.0 — GraphQL and WebSocket servers get neither TLS nor the admin API; the dashboard shows a note on those protocols instead of the controls
+- Runtime overrides made through the admin API (`PATCH /routes/:id`, `PUT`/`DELETE /chaos`) live in process memory only — they are never written to `servers.json` and are cleared on server restart or the next config update
+
 ## [0.6.0] - 2026-08-07
 
 Streaming and an LLM API simulator. Mock servers can now answer with Server-Sent Events,
