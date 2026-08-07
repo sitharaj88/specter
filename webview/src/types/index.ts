@@ -40,14 +40,40 @@ export interface ProxyConfig {
   timeout?: number;
 }
 
+// Streaming — one chunk of a streamed response (mirror of src/types/core.ts StreamChunkSchema)
+export interface StreamChunk {
+  data: string;
+  event?: string;
+  id?: string;
+  delayMs?: number;
+}
+
+// LLM protocol synthesis (OpenAI Chat Completions / Anthropic Messages)
+export interface LlmGeneratorConfig {
+  protocol: 'openai-chat' | 'anthropic-messages';
+  reply: string;
+  model?: string;
+  tokensPerSecond?: number;
+  chunkChars?: number;
+}
+
+export interface StreamConfig {
+  mode: 'sse' | 'ndjson' | 'chunked';
+  chunks?: StreamChunk[];
+  generator?: LlmGeneratorConfig;
+  intervalMs?: number;
+  endWithDone?: boolean;
+}
+
 export interface ResponseConfig {
-  type: 'static' | 'dynamic' | 'proxy' | 'database';
+  type: 'static' | 'dynamic' | 'proxy' | 'database' | 'sequence' | 'stream';
   statusCode: number;
   headers?: Record<string, string>;
   body?: ResponseBody;
   template?: TemplateConfig;
   proxy?: ProxyConfig;
   database?: DatabaseResponseConfig;
+  stream?: StreamConfig;
 }
 
 export interface DatabaseResponseConfig {

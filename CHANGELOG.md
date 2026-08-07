@@ -2,6 +2,25 @@
 
 All notable changes to the "Mocklify" extension will be documented in this file.
 
+## [0.6.0] - 2026-08-07
+
+Streaming and an LLM API simulator. Mock servers can now answer with Server-Sent Events,
+NDJSON, or raw chunked bodies — including protocol-correct, request-driven OpenAI and
+Anthropic streaming responses — in both the extension and the headless CLI.
+
+### Added
+
+- **Streaming responses** — a new route response type, **Stream**: `sse` / `ndjson` / `chunked` bodies with per-chunk timing. Each chunk (`{ data, event?, id?, delayMs? }`) is Handlebars-templated with the same context as dynamic routes; `data` is templated per request, `event`/`id` apply in SSE mode only, and a chunk's own `delayMs` overrides the stream's shared `intervalMs` (default 50ms). SSE streams can end with a `data: [DONE]` terminator (`endWithDone`). Runs through the same Fastify engine as everything else, so the extension and `@mocklify/cli` get it for free — chaos, per-route delay, and request logging all still apply, and the log entry records frame count and mode once the stream ends
+- **LLM API simulator** — set a route's stream config to a `generator` (`{ protocol: "openai-chat" | "anthropic-messages", reply, model?, tokensPerSecond?, chunkChars? }`) and Mocklify synthesizes a protocol-correct response: **streaming SSE** when the request body has `"stream": true` (regardless of the route's configured mode), or a **plain JSON completion** otherwise — decided per request. The requested model is echoed back (falling back to `generator.model`, then `mock-model`); deltas are paced by `tokensPerSecond` (default 40) in `chunkChars`-sized segments (default 16); prompt/completion token counts are estimated and included in `usage`; `reply` can reference `{{lastUserMessage}}`, the text of the last `role: "user"` message in the request body
+- **`Mocklify: Create Server from Template`** (`mocklify.createFromTemplate`, also in the Servers view title menu) — installs a prebuilt server from a QuickPick. Ships two templates: **OpenAI API Simulator** (port 4010, `POST /v1/chat/completions` + `GET /v1/models`) and **Anthropic API Simulator** (port 4011, `POST /v1/messages` + `GET /v1/models`) — each with disabled, toggleable error routes (401/429/400/500 for OpenAI; 401/429/529 for Anthropic) ready for `Mocklify: Simulate Scenario`
+- **Dashboard Stream editor** — the route modal's response type gains **Stream (SSE / NDJSON / Chunked)** with a mode select, interval input, and an `endWithDone` checkbox (SSE only), plus a Content Source toggle between **Generator** (protocol, model, tokens/sec, and a reply textarea with a `{{lastUserMessage}}` hint) and **Manual Chunks** (an ordered editor for `event` / `id` / `data` / `delayMs` with add, remove, and reorder). Stream routes show a **STREAM** badge in the route list
+- Caps carried through to the engine: up to 10,000 chunks/frames per stream, 60s max per-frame delay, and a 5-minute planned-duration ceiling for generator output (delays scale down proportionally if exceeded)
+
+### Known limitations
+
+- A `stream` response nested inside a `sequence` is not served as a stream in 0.6.0 — only the top-level route `response.type` decides
+- `stateful` config is ignored on stream routes; the stream branch always wins
+
 ## [0.5.0] - 2026-07-15
 
 The AI release. A provider-agnostic chat assistant that can inspect **and modify** your

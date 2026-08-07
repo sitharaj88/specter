@@ -13,10 +13,16 @@ import {
 } from '../types/core.js';
 import { RequestMatcher, RequestInfo } from '../matching/RequestMatcher.js';
 import { ResponseGenerator, ResponseContext, GeneratedResponse } from '../response/ResponseGenerator.js';
+import { StreamEngine, StreamPlan } from '../response/StreamEngine.js';
 import { StatefulStore, executeStateful } from '../core/StatefulStore.js';
 import { responseStateManager } from '../state/ResponseStateManager.js';
 
 export const CHAOS_DEFAULT_FAILURE_STATUS = 503;
+
+// Hard ceiling on a single live stream. The plan's own delays are capped at 5
+// minutes, but a stalled client (backpressure never draining) can stretch the
+// wall-clock duration arbitrarily — this bounds the open socket/timer.
+export const MAX_STREAM_DURATION_MS = 10 * 60_000;
 
 // Upper bound on injected chaos latency. The delay is awaited inside the request
 // handler before any reply is sent, so an unbounded value from an untrusted
@@ -71,7 +77,10 @@ export class HttpMockServer implements IMockServer {
   private _state: ServerRuntimeState;
   private requestMatcher: RequestMatcher;
   private responseGenerator: ResponseGenerator;
+  private streamEngine: StreamEngine;
   private statefulStore: StatefulStore = new StatefulStore();
+  // Cancel hooks for streams still writing; stop() drains them so close() cannot hang.
+  private openStreams: Set<() => void> = new Set();
   private eventHandlers: Set<EventHandler> = new Set();
   // Contract validator is injected (undefined ⇒ validation skipped entirely).
   // Kept as a constructor arg so every existing `new HttpMockServer(config)`
@@ -89,6 +98,7 @@ export class HttpMockServer implements IMockServer {
     };
     this.requestMatcher = new RequestMatcher();
     this.responseGenerator = new ResponseGenerator();
+    this.streamEngine = new StreamEngine();
   }
 
   get id(): string {
@@ -177,6 +187,11 @@ export class HttpMockServer implements IMockServer {
     }
 
     this._state.status = 'stopping';
+
+    // End live streams first — close() would otherwise wait on their sockets.
+    for (const cancel of [...this.openStreams]) {
+      cancel();
+    }
 
     try {
       await this.server.close();
@@ -386,6 +401,44 @@ export class HttpMockServer implements IMockServer {
         serverId: this.id,
       };
 
+      // Streaming wins over the stateful/generate path: only the top-level
+      // response.type decides, and a stream response is served raw.
+      const streamConfig =
+        matchResult.route.response.type === 'stream' ? matchResult.route.response.stream : undefined;
+      if (streamConfig) {
+        let plan: StreamPlan;
+        try {
+          if (matchResult.route.delay) {
+            await this.responseGenerator.applyDelay(matchResult.route.delay);
+          }
+          plan = await this.streamEngine.buildStreamPlan(streamConfig, context);
+        } catch (error) {
+          const entry = this.sendGenerationError(
+            reply,
+            request,
+            requestInfo,
+            matchResult.route.id,
+            startTime,
+            validation,
+            error
+          );
+          this.emit({ type: 'request:received', serverId: this.id, entry: entry as RequestLogEntry });
+          return;
+        }
+
+        // serveStream emits its own single log entry once the stream ends.
+        await this.serveStream(
+          request,
+          reply,
+          matchResult.route,
+          plan,
+          requestInfo,
+          startTime,
+          validation
+        );
+        return;
+      }
+
       try {
         const response =
           (await this.generateStatefulResponse(matchResult.route, context)) ??
@@ -433,33 +486,15 @@ export class HttpMockServer implements IMockServer {
         };
       } catch (error) {
         // Error generating response
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-        reply.status(500).send({
-          error: 'Response Generation Error',
-          message: errorMessage,
-        });
-
-        logEntry = {
-          serverId: this.id,
-          routeId: matchResult.route.id,
-          timestamp: new Date(),
-          request: {
-            method: requestInfo.method,
-            path: requestInfo.path,
-            url: request.url,
-            headers: requestInfo.headers,
-            query: requestInfo.query,
-            body: this.shouldLogBody() ? requestInfo.body : undefined,
-          },
-          response: {
-            statusCode: 500,
-            headers: { 'Content-Type': 'application/json' },
-            body: { error: 'Response Generation Error', message: errorMessage },
-            duration: Date.now() - startTime,
-          },
-          matched: true,
+        logEntry = this.sendGenerationError(
+          reply,
+          request,
+          requestInfo,
+          matchResult.route.id,
+          startTime,
           validation,
-        };
+          error
+        );
       }
     } else {
       // No matching route found
@@ -497,6 +532,180 @@ export class HttpMockServer implements IMockServer {
 
     // Emit request event
     this.emit({ type: 'request:received', serverId: this.id, entry: logEntry as RequestLogEntry });
+  }
+
+  /**
+   * Send the 500 "Response Generation Error" reply and build its log entry.
+   * The caller emits it (or assigns it to the shared `logEntry`).
+   */
+  private sendGenerationError(
+    reply: FastifyReply,
+    request: FastifyRequest,
+    requestInfo: RequestInfo,
+    routeId: string,
+    startTime: number,
+    validation: RequestLogEntry['validation'],
+    error: unknown
+  ): Omit<RequestLogEntry, 'id'> {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    reply.status(500).send({
+      error: 'Response Generation Error',
+      message: errorMessage,
+    });
+
+    return {
+      serverId: this.id,
+      routeId,
+      timestamp: new Date(),
+      request: {
+        method: requestInfo.method,
+        path: requestInfo.path,
+        url: request.url,
+        headers: requestInfo.headers,
+        query: requestInfo.query,
+        body: this.shouldLogBody() ? requestInfo.body : undefined,
+      },
+      response: {
+        statusCode: 500,
+        headers: { 'Content-Type': 'application/json' },
+        body: { error: 'Response Generation Error', message: errorMessage },
+        duration: Date.now() - startTime,
+      },
+      matched: true,
+      validation,
+    };
+  }
+
+  /**
+   * Write a stream plan straight to the socket. Resolves (never rejects) once
+   * the stream ends, aborts, or the client disconnects — exactly one
+   * `request:received` is emitted at that point.
+   */
+  private serveStream(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    route: RouteConfig,
+    plan: StreamPlan,
+    requestInfo: RequestInfo,
+    startTime: number,
+    validation: RequestLogEntry['validation']
+  ): Promise<void> {
+    // hijack() detaches the Fastify reply, so headers set by hooks (CORS) are
+    // no longer applied for us — carry them over before the plan/route headers.
+    const hookHeaders: Record<string, string> = {};
+    for (const [key, value] of Object.entries(reply.getHeaders())) {
+      if (value !== undefined) {
+        hookHeaders[key] = Array.isArray(value) ? value.join(', ') : String(value);
+      }
+    }
+    const headers: Record<string, string> = {
+      ...this._config.settings?.defaultHeaders,
+      ...hookHeaders,
+      ...plan.headers,
+      ...route.response.headers,
+    };
+    const statusCode = route.response.statusCode;
+
+    return new Promise<void>((resolve) => {
+      reply.hijack();
+      const raw = reply.raw;
+
+      let timer: NodeJS.Timeout | null = null;
+      let index = 0;
+      let written = 0;
+      let aborted = false;
+      let finished = false;
+
+      const finish = (): void => {
+        if (finished) return;
+        finished = true;
+        if (timer) clearTimeout(timer);
+        clearTimeout(hardCap);
+        raw.off('close', onAbort);
+        raw.off('error', onAbort);
+        this.openStreams.delete(onAbort);
+        try {
+          raw.end();
+        } catch {
+          // socket already gone
+        }
+
+        const entry: Omit<RequestLogEntry, 'id'> = {
+          serverId: this.id,
+          routeId: route.id,
+          timestamp: new Date(),
+          request: {
+            method: requestInfo.method,
+            path: requestInfo.path,
+            url: request.url,
+            headers: requestInfo.headers,
+            query: requestInfo.query,
+            body: this.shouldLogBody() ? requestInfo.body : undefined,
+          },
+          response: {
+            statusCode,
+            headers,
+            body: this.shouldLogBody()
+              ? { stream: true, mode: plan.mode, frames: written, ...(aborted ? { aborted: true } : {}) }
+              : undefined,
+            duration: Date.now() - startTime,
+          },
+          matched: true,
+          validation,
+        };
+        this.emit({ type: 'request:received', serverId: this.id, entry: entry as RequestLogEntry });
+        resolve();
+      };
+
+      const onAbort = (): void => {
+        aborted = true;
+        finish();
+      };
+
+      const hardCap = setTimeout(onAbort, MAX_STREAM_DURATION_MS);
+      // Client disconnect must be observed on the RESPONSE: since Node 16 the
+      // request stream emits 'close' as soon as its body is parsed — i.e.
+      // immediately, on every POST — which would abort the stream at once.
+      raw.on('close', onAbort);
+      raw.on('error', onAbort);
+      this.openStreams.add(onAbort);
+
+      const writeNext = (): void => {
+        if (finished) return;
+        const frame = plan.frames[index++];
+        let flushed = false;
+        try {
+          flushed = raw.write(frame.payload);
+        } catch {
+          onAbort();
+          return;
+        }
+        written++;
+        if (flushed) {
+          schedule();
+        } else {
+          raw.once('drain', schedule); // backpressure: resume only once the socket drains
+        }
+      };
+
+      const schedule = (): void => {
+        if (finished) return;
+        if (index >= plan.frames.length) {
+          finish();
+          return;
+        }
+        timer = setTimeout(writeNext, Math.max(0, plan.frames[index].delayMs));
+      };
+
+      try {
+        raw.writeHead(statusCode, headers);
+      } catch {
+        onAbort();
+        return;
+      }
+
+      schedule();
+    });
   }
 
   /**

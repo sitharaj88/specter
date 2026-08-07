@@ -29,6 +29,7 @@ import {
   Zap,
   Boxes,
   Stethoscope,
+  Rss,
 } from 'lucide-react';
 const logoUrl = import.meta.env.BASE_URL + 'logo.svg';
 import { useState } from 'react';
@@ -44,6 +45,7 @@ const navigation = [
   { name: 'Templates', path: '/templates', icon: FileCode },
   { name: 'Request Matching', path: '/matching', icon: Target },
   { name: 'Response Sequences', path: '/sequences', icon: ListOrdered },
+  { name: 'Streaming & LLM Simulator', path: '/streaming', icon: Rss },
   { name: 'Chaos', path: '/chaos', icon: Zap },
   { name: 'Stateful Data', path: '/stateful', icon: Boxes },
   { name: 'Contract Validation', path: '/contracts', icon: ShieldCheck },

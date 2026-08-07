@@ -8,6 +8,7 @@ import Routes_ from './pages/Routes';
 import Templates from './pages/Templates';
 import Matching from './pages/Matching';
 import Sequences from './pages/Sequences';
+import Streaming from './pages/Streaming';
 import Proxy from './pages/Proxy';
 import GraphQL from './pages/GraphQL';
 import WebSocket from './pages/WebSocket';
@@ -33,6 +34,7 @@ function App() {
         <Route path="templates" element={<Templates />} />
         <Route path="matching" element={<Matching />} />
         <Route path="sequences" element={<Sequences />} />
+        <Route path="streaming" element={<Streaming />} />
         <Route path="chaos" element={<Chaos />} />
         <Route path="stateful" element={<Stateful />} />
         <Route path="contracts" element={<Contracts />} />

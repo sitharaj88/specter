@@ -71,6 +71,38 @@ export const DatabaseResponseConfigSchema = z.object({
 });
 export type DatabaseResponseConfig = z.infer<typeof DatabaseResponseConfigSchema>;
 
+// Streaming — one chunk of a streamed response
+export const StreamChunkSchema = z.object({
+  data: z.string(),                 // payload; Handlebars-templated per request
+  event: z.string().optional(),     // SSE `event:` field (sse mode only)
+  id: z.string().optional(),        // SSE `id:` field (sse mode only)
+  delayMs: z.number().min(0).max(60_000).optional(), // pre-chunk delay; overrides intervalMs
+});
+export type StreamChunk = z.infer<typeof StreamChunkSchema>;
+
+// LLM protocol synthesis (OpenAI Chat Completions / Anthropic Messages)
+export const LlmGeneratorSchema = z.object({
+  protocol: z.enum(['openai-chat', 'anthropic-messages']),
+  reply: z.string().min(1),                   // Handlebars template for the assistant text
+  model: z.string().optional(),               // fallback when request body carries no model
+  tokensPerSecond: z.number().min(1).max(2000).optional(), // default 40
+  chunkChars: z.number().min(1).max(512).optional(),       // default 16
+});
+export type LlmGeneratorConfig = z.infer<typeof LlmGeneratorSchema>;
+
+export const StreamConfigSchema = z
+  .object({
+    mode: z.enum(['sse', 'ndjson', 'chunked']),
+    chunks: z.array(StreamChunkSchema).max(10_000).optional(),
+    generator: LlmGeneratorSchema.optional(), // takes precedence over chunks
+    intervalMs: z.number().min(0).max(60_000).optional(), // default 50; gap between chunks
+    endWithDone: z.boolean().optional(), // sse only: append `data: [DONE]` terminator
+  })
+  .refine((c) => (c.chunks?.length ?? 0) > 0 || c.generator, {
+    message: 'stream config requires chunks or a generator',
+  });
+export type StreamConfig = z.infer<typeof StreamConfigSchema>;
+
 // Response Configuration (explicit interfaces because the sequence type is
 // mutually recursive with ResponseConfig — see the z.lazy below)
 export interface ResponseSequenceConfig {
@@ -80,7 +112,7 @@ export interface ResponseSequenceConfig {
 }
 
 export interface ResponseConfig {
-  type: 'static' | 'dynamic' | 'proxy' | 'database' | 'sequence';
+  type: 'static' | 'dynamic' | 'proxy' | 'database' | 'sequence' | 'stream';
   statusCode: number;
   headers?: Record<string, string>;
   body?: ResponseBody;
@@ -88,6 +120,10 @@ export interface ResponseConfig {
   proxy?: ProxyConfig;
   database?: DatabaseResponseConfig;
   sequence?: ResponseSequenceConfig;
+  // A stream nested inside a `sequence` is NOT served as a stream in 0.6.0 —
+  // only the top-level response.type decides. Stateful config is ignored on
+  // stream routes (the stream branch wins).
+  stream?: StreamConfig;
 }
 
 export const ResponseSequenceConfigSchema: z.ZodType<ResponseSequenceConfig> = z.object({
@@ -97,7 +133,7 @@ export const ResponseSequenceConfigSchema: z.ZodType<ResponseSequenceConfig> = z
 });
 
 export const ResponseConfigSchema: z.ZodType<ResponseConfig> = z.object({
-  type: z.enum(['static', 'dynamic', 'proxy', 'database', 'sequence']),
+  type: z.enum(['static', 'dynamic', 'proxy', 'database', 'sequence', 'stream']),
   statusCode: z.number().min(100).max(599),
   headers: z.record(z.string()).optional(),
   body: ResponseBodySchema.optional(),
@@ -105,6 +141,7 @@ export const ResponseConfigSchema: z.ZodType<ResponseConfig> = z.object({
   proxy: ProxyConfigSchema.optional(),
   database: DatabaseResponseConfigSchema.optional(),
   sequence: ResponseSequenceConfigSchema.optional(),
+  stream: StreamConfigSchema.optional(),
 });
 
 /**

@@ -2,7 +2,7 @@
   "name": "mocklify",
   "displayName": "Mocklify",
   "description": "AI-powered API mocking for VS Code. Design mock servers in plain English with GitHub Copilot, Claude, OpenAI, or Gemini; import OpenAPI/Swagger specs; simulate chaos and stateful CRUD flows; generate API documentation; and let Copilot agent mode drive your mocks.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "sitharaj",
   "icon": "resources/icon.png",
   "license": "Apache-2.0",
@@ -33,7 +33,11 @@
     "openapi",
     "swagger",
     "documentation",
-    "chat"
+    "chat",
+    "sse",
+    "streaming",
+    "llm",
+    "simulator"
   ],
   "activationEvents": [
     "workspaceContains:.mocklify"
@@ -46,6 +50,12 @@
         "title": "Create Server",
         "category": "Mocklify",
         "icon": "$(add)"
+      },
+      {
+        "command": "mocklify.createFromTemplate",
+        "title": "Create Server from Template",
+        "category": "Mocklify",
+        "icon": "$(rocket)"
       },
       {
         "command": "mocklify.startServer",
@@ -514,6 +524,11 @@
         },
         {
           "command": "mocklify.importOpenApi",
+          "when": "view == mocklifyServers",
+          "group": "1_ai"
+        },
+        {
+          "command": "mocklify.createFromTemplate",
           "when": "view == mocklifyServers",
           "group": "1_ai"
         }

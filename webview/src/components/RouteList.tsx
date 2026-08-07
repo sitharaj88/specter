@@ -102,6 +102,13 @@ export function RouteList() {
     return Array.isArray(method) ? method[0] : method;
   };
 
+  const renderTypeBadge = (route: RouteConfig) =>
+    route.response.type === 'stream' ? (
+      <Badge variant="brand">STREAM</Badge>
+    ) : (
+      <Badge variant="default">{route.response.type}</Badge>
+    );
+
   return (
     <>
       <header className="content-header">
@@ -199,7 +206,7 @@ export function RouteList() {
                       <Badge variant={getStatusVariant(route.response.statusCode)}>
                         {route.response.statusCode}
                       </Badge>
-                      <Badge variant="default">{route.response.type}</Badge>
+                      {renderTypeBadge(route)}
                     </div>
                     <code className="block w-fit max-w-full text-xs font-mono break-all rounded px-1.5 py-0.5 bg-surface-950 text-surface-100 border border-surface-700/60">
                       {route.path}
@@ -290,7 +297,7 @@ export function RouteList() {
                         {route.name}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="default">{route.response.type}</Badge>
+                        {renderTypeBadge(route)}
                       </TableCell>
                       <TableCell>
                         <Badge variant={getStatusVariant(route.response.statusCode)}>

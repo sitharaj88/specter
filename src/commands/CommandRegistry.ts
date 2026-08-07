@@ -6,6 +6,7 @@ import {
   RouteTreeItem,
 } from '../views/TreeViewProvider.js';
 import { HttpMethod } from '../types/core.js';
+import { SERVER_TEMPLATES } from '../templates/llmSimulators.js';
 
 export class CommandRegistry {
   private disposables: vscode.Disposable[] = [];
@@ -18,6 +19,7 @@ export class CommandRegistry {
 
   registerAll(): void {
     this.register('mocklify.createServer', () => this.createServer());
+    this.register('mocklify.createFromTemplate', () => this.createFromTemplate());
     this.register('mocklify.startServer', (item?: ServerTreeItem) =>
       this.startServer(item)
     );
@@ -103,6 +105,70 @@ export class CommandRegistry {
     } catch (error) {
       vscode.window.showErrorMessage(
         `Failed to create server: ${error instanceof Error ? error.message : 'Unknown error'}`
+      );
+    }
+  }
+
+  private async createFromTemplate(): Promise<void> {
+    const picked = await vscode.window.showQuickPick(
+      SERVER_TEMPLATES.map((template) => ({
+        label: template.label,
+        description: `Port ${template.defaultPort}`,
+        detail: template.description,
+        template,
+      })),
+      { placeHolder: 'Select a server template' }
+    );
+
+    if (!picked) {
+      return;
+    }
+
+    const { template } = picked;
+
+    const portStr = await vscode.window.showInputBox({
+      prompt: `Enter port number for "${template.label}"`,
+      placeHolder: String(template.defaultPort),
+      value: String(template.defaultPort),
+      validateInput: (value) => {
+        const port = parseInt(value, 10);
+        if (isNaN(port) || port < 1 || port > 65535) {
+          return 'Port must be a number between 1 and 65535';
+        }
+        return undefined;
+      },
+    });
+
+    if (!portStr) {
+      return;
+    }
+
+    const port = parseInt(portStr, 10);
+
+    try {
+      // build() only supplies the routes/name; the server itself is created
+      // through the same MockServerManager/ConfigurationStore path as
+      // mocklify.createServer so ids, defaults and tree refresh all match.
+      const templateConfig = template.build(port);
+      const server = await this.manager.createServer(templateConfig.name, port);
+      await this.manager.addRoutes(
+        server.id,
+        templateConfig.routes.map(({ id: _id, ...route }) => route)
+      );
+
+      const choice = await vscode.window.showInformationMessage(
+        `Mocklify: Created "${server.name}" from template on port ${port}.`,
+        'Start Now'
+      );
+      if (choice === 'Start Now') {
+        await this.manager.startServer(server.id);
+        vscode.window.showInformationMessage(
+          `Mocklify: "${server.name}" running at http://localhost:${server.port}`
+        );
+      }
+    } catch (error) {
+      vscode.window.showErrorMessage(
+        `Failed to create server from template: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
     }
   }

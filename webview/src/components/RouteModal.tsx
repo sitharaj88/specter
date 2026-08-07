@@ -1,8 +1,17 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStore, postMessage } from '../store';
-import { Route, Plus, Trash2, Code, Settings2, Filter, Clock } from 'lucide-react';
-import type { RouteConfig, HttpMethod, ResponseConfig, ChaosConfig, GraphQlRoute } from '../types';
+import { Route, Plus, Trash2, Code, Settings2, Filter, Clock, Waves, ArrowUp, ArrowDown } from 'lucide-react';
+import type {
+  RouteConfig,
+  HttpMethod,
+  ResponseConfig,
+  ChaosConfig,
+  GraphQlRoute,
+  StreamConfig,
+  StreamChunk,
+  LlmGeneratorConfig,
+} from '../types';
 import {
   Dialog,
   DialogContent,
@@ -59,11 +68,26 @@ export function RouteModal() {
   const [path, setPath] = useState('');
 
   // Response
-  const [responseType, setResponseType] = useState<'static' | 'dynamic' | 'proxy'>('static');
+  const [responseType, setResponseType] = useState<'static' | 'dynamic' | 'proxy' | 'stream'>('static');
   const [statusCode, setStatusCode] = useState(200);
   const [contentType, setContentType] = useState('application/json');
   const [responseBody, setResponseBody] = useState('{\n  \n}');
   const [responseHeaders, setResponseHeaders] = useState<{ key: string; value: string }[]>([]);
+
+  // Stream (response type 'stream')
+  const [streamMode, setStreamMode] = useState<StreamConfig['mode']>('sse');
+  const [streamIntervalMs, setStreamIntervalMs] = useState<number | ''>('');
+  const [streamEndWithDone, setStreamEndWithDone] = useState(false);
+  // Generator and Chunks are mutually exclusive — this toggle decides which one is sent.
+  const [streamSource, setStreamSource] = useState<'generator' | 'chunks'>('generator');
+  const [generatorProtocol, setGeneratorProtocol] =
+    useState<LlmGeneratorConfig['protocol']>('openai-chat');
+  const [generatorReply, setGeneratorReply] = useState('');
+  const [generatorModel, setGeneratorModel] = useState('');
+  const [generatorTokensPerSecond, setGeneratorTokensPerSecond] = useState<number | ''>('');
+  const [streamChunks, setStreamChunks] = useState<
+    { event: string; id: string; data: string; delayMs: string }[]
+  >([]);
 
   // Matching
   const [matchHeaders, setMatchHeaders] = useState<{ key: string; value: string }[]>([]);
@@ -113,6 +137,44 @@ export function RouteModal() {
         value,
       }));
       setResponseHeaders(headers);
+
+      const stream = editingRoute.response.stream;
+      if (editingRoute.response.type === 'stream' && stream) {
+        setStreamMode(stream.mode);
+        setStreamIntervalMs(stream.intervalMs ?? '');
+        setStreamEndWithDone(!!stream.endWithDone);
+        if (stream.generator) {
+          setStreamSource('generator');
+          setGeneratorProtocol(stream.generator.protocol);
+          setGeneratorReply(stream.generator.reply);
+          setGeneratorModel(stream.generator.model || '');
+          setGeneratorTokensPerSecond(stream.generator.tokensPerSecond ?? '');
+        } else {
+          setStreamSource('chunks');
+          setGeneratorProtocol('openai-chat');
+          setGeneratorReply('');
+          setGeneratorModel('');
+          setGeneratorTokensPerSecond('');
+        }
+        setStreamChunks(
+          (stream.chunks || []).map((c) => ({
+            event: c.event || '',
+            id: c.id || '',
+            data: c.data,
+            delayMs: c.delayMs !== undefined ? String(c.delayMs) : '',
+          }))
+        );
+      } else {
+        setStreamMode('sse');
+        setStreamIntervalMs('');
+        setStreamEndWithDone(false);
+        setStreamSource('generator');
+        setGeneratorProtocol('openai-chat');
+        setGeneratorReply('');
+        setGeneratorModel('');
+        setGeneratorTokensPerSecond('');
+        setStreamChunks([]);
+      }
 
       if (editingRoute.matcher?.headers) {
         setMatchHeaders(
@@ -168,6 +230,15 @@ export function RouteModal() {
       setContentType('application/json');
       setResponseBody('{\n  \n}');
       setResponseHeaders([]);
+      setStreamMode('sse');
+      setStreamIntervalMs('');
+      setStreamEndWithDone(false);
+      setStreamSource('generator');
+      setGeneratorProtocol('openai-chat');
+      setGeneratorReply('');
+      setGeneratorModel('');
+      setGeneratorTokensPerSecond('');
+      setStreamChunks([]);
       setMatchHeaders([]);
       setMatchQuery([]);
       setDelayType('none');
@@ -205,6 +276,45 @@ export function RouteModal() {
       return;
     }
 
+    // Stream config is built up-front so validation errors can bail before any
+    // postMessage is sent — mirrors the StreamConfigSchema refinement server-side
+    // (chunks non-empty OR a generator, exactly one of the two).
+    let streamConfig: StreamConfig | undefined;
+    if (responseType === 'stream') {
+      if (streamSource === 'generator') {
+        const reply = generatorReply.trim();
+        if (!reply) {
+          alert('Generator reply is required (or switch Content Source to Chunks).');
+          setActiveTab('response');
+          return;
+        }
+        const generator: LlmGeneratorConfig = { protocol: generatorProtocol, reply };
+        if (generatorModel.trim()) generator.model = generatorModel.trim();
+        if (generatorTokensPerSecond !== '') generator.tokensPerSecond = Number(generatorTokensPerSecond);
+        streamConfig = { mode: streamMode, generator };
+      } else {
+        const chunks: StreamChunk[] = streamChunks
+          .filter((c) => c.data.trim().length > 0)
+          .map((c) => {
+            const chunk: StreamChunk = { data: c.data };
+            if (c.event.trim()) chunk.event = c.event.trim();
+            if (c.id.trim()) chunk.id = c.id.trim();
+            if (c.delayMs.trim() !== '' && !Number.isNaN(Number(c.delayMs))) {
+              chunk.delayMs = Number(c.delayMs);
+            }
+            return chunk;
+          });
+        if (chunks.length === 0) {
+          alert('Add at least one chunk with data (or switch Content Source to Generator).');
+          setActiveTab('response');
+          return;
+        }
+        streamConfig = { mode: streamMode, chunks };
+      }
+      if (streamIntervalMs !== '') streamConfig.intervalMs = Number(streamIntervalMs);
+      if (streamMode === 'sse' && streamEndWithDone) streamConfig.endWithDone = true;
+    }
+
     let parsedBody: unknown;
     try {
       parsedBody = JSON.parse(responseBody);
@@ -212,7 +322,13 @@ export function RouteModal() {
       parsedBody = responseBody;
     }
 
-    const headersObj: Record<string, string> = { 'Content-Type': contentType };
+    // Stream responses don't use the static body/content-type fields — the
+    // StreamEngine sets its own Content-Type per mode and merges route headers
+    // UNDER it, so forcing a default here would silently break the stream.
+    const headersObj: Record<string, string> = {};
+    if (responseType !== 'stream') {
+      headersObj['Content-Type'] = contentType;
+    }
     responseHeaders.forEach((h) => {
       if (h.key) headersObj[h.key] = h.value;
     });
@@ -235,10 +351,11 @@ export function RouteModal() {
       type: responseType,
       statusCode,
       headers: headersObj,
-      body: {
-        contentType,
-        content: parsedBody,
-      },
+      // Static body only applies to non-stream types; stream content comes from
+      // response.stream (generator or chunks) instead.
+      ...(responseType === 'stream'
+        ? { stream: streamConfig }
+        : { body: { contentType, content: parsedBody } }),
     };
 
     let chaos: ChaosConfig | undefined;
@@ -300,6 +417,22 @@ export function RouteModal() {
   const addHeader = () => setResponseHeaders([...responseHeaders, { key: '', value: '' }]);
   const removeHeader = (index: number) =>
     setResponseHeaders(responseHeaders.filter((_, i) => i !== index));
+
+  const addStreamChunk = () =>
+    setStreamChunks([...streamChunks, { event: '', id: '', data: '', delayMs: '' }]);
+  const removeStreamChunk = (index: number) =>
+    setStreamChunks(streamChunks.filter((_, i) => i !== index));
+  const updateStreamChunk = (
+    index: number,
+    patch: Partial<{ event: string; id: string; data: string; delayMs: string }>
+  ) => setStreamChunks(streamChunks.map((c, i) => (i === index ? { ...c, ...patch } : c)));
+  const moveStreamChunk = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= streamChunks.length) return;
+    const next = [...streamChunks];
+    [next[index], next[target]] = [next[target], next[index]];
+    setStreamChunks(next);
+  };
 
   const addMatchHeader = () => setMatchHeaders([...matchHeaders, { key: '', value: '' }]);
   const removeMatchHeader = (index: number) =>
@@ -424,39 +557,304 @@ export function RouteModal() {
                             <SelectItem value="static">Static Response</SelectItem>
                             <SelectItem value="dynamic">Dynamic (Template)</SelectItem>
                             <SelectItem value="proxy">Proxy to Real Server</SelectItem>
+                            <SelectItem value="stream">Stream (SSE / NDJSON / Chunked)</SelectItem>
                           </SelectContent>
                         </Select>
                       </FormGroup>
 
-                      <FormGroup>
-                        <Label>Content Type</Label>
-                        <Select value={contentType} onValueChange={setContentType}>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="application/json">application/json</SelectItem>
-                            <SelectItem value="text/plain">text/plain</SelectItem>
-                            <SelectItem value="text/html">text/html</SelectItem>
-                            <SelectItem value="application/xml">application/xml</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </FormGroup>
+                      {responseType !== 'stream' && (
+                        <FormGroup>
+                          <Label>Content Type</Label>
+                          <Select value={contentType} onValueChange={setContentType}>
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="application/json">application/json</SelectItem>
+                              <SelectItem value="text/plain">text/plain</SelectItem>
+                              <SelectItem value="text/html">text/html</SelectItem>
+                              <SelectItem value="application/xml">application/xml</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormGroup>
+                      )}
                     </div>
 
-                    <FormGroup>
-                      <Label>Response Body</Label>
-                      <Textarea
-                        value={responseBody}
-                        onChange={(e) => setResponseBody(e.target.value)}
-                        rows={8}
-                        className="font-mono text-sm"
-                        placeholder='{"message": "Hello World"}'
-                      />
-                      <FormHint>
-                        Use {'{{params.id}}'} for path params, {'{{faker.email}}'} for fake data
-                      </FormHint>
-                    </FormGroup>
+                    {responseType !== 'stream' && (
+                      <FormGroup>
+                        <Label>Response Body</Label>
+                        <Textarea
+                          value={responseBody}
+                          onChange={(e) => setResponseBody(e.target.value)}
+                          rows={8}
+                          className="font-mono text-sm"
+                          placeholder='{"message": "Hello World"}'
+                        />
+                        <FormHint>
+                          Use {'{{params.id}}'} for path params, {'{{faker.email}}'} for fake data
+                        </FormHint>
+                      </FormGroup>
+                    )}
+
+                    {responseType === 'stream' && (
+                      <div className="space-y-5 rounded-lg border border-surface-700/60 bg-surface-800/40 p-4">
+                        <div className="flex items-center gap-2">
+                          <Waves size={16} className="text-brand-600 dark:text-brand-400" />
+                          <Label className="mb-0">Stream Configuration</Label>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <FormGroup>
+                            <Label required>Stream Mode</Label>
+                            <Select
+                              value={streamMode}
+                              onValueChange={(v) => setStreamMode(v as StreamConfig['mode'])}
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="sse">Server-Sent Events (SSE)</SelectItem>
+                                <SelectItem value="ndjson">NDJSON</SelectItem>
+                                <SelectItem value="chunked">Chunked (raw text)</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </FormGroup>
+
+                          <FormGroup>
+                            <Label>Interval (ms)</Label>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={60000}
+                              value={streamIntervalMs}
+                              onChange={(e) =>
+                                setStreamIntervalMs(e.target.value === '' ? '' : parseInt(e.target.value) || 0)
+                              }
+                              placeholder="50"
+                            />
+                            <FormHint>Gap between chunks; a chunk&apos;s own delay overrides this.</FormHint>
+                          </FormGroup>
+                        </div>
+
+                        {streamMode === 'sse' && (
+                          <label className="flex items-center gap-2 text-xs text-surface-400">
+                            <input
+                              type="checkbox"
+                              checked={streamEndWithDone}
+                              onChange={(e) => setStreamEndWithDone(e.target.checked)}
+                            />
+                            End stream with <code className="font-mono">data: [DONE]</code>
+                          </label>
+                        )}
+
+                        <FormGroup>
+                          <Label>Content Source</Label>
+                          <Select
+                            value={streamSource}
+                            onValueChange={(v) => setStreamSource(v as 'generator' | 'chunks')}
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="generator">Generator — synthesize an LLM API reply</SelectItem>
+                              <SelectItem value="chunks">Manual Chunks — fixed list of frames</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormHint>
+                            Generator and Chunks are mutually exclusive — only the selected source is saved.
+                          </FormHint>
+                        </FormGroup>
+
+                        <AnimatePresence mode="wait">
+                          {streamSource === 'generator' ? (
+                            <motion.div
+                              key="generator"
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }}
+                              className="space-y-4"
+                            >
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <FormGroup>
+                                  <Label required>Protocol</Label>
+                                  <Select
+                                    value={generatorProtocol}
+                                    onValueChange={(v) =>
+                                      setGeneratorProtocol(v as LlmGeneratorConfig['protocol'])
+                                    }
+                                  >
+                                    <SelectTrigger>
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="openai-chat">OpenAI Chat Completions</SelectItem>
+                                      <SelectItem value="anthropic-messages">Anthropic Messages</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </FormGroup>
+
+                                <FormGroup>
+                                  <Label>Model</Label>
+                                  <Input
+                                    value={generatorModel}
+                                    onChange={(e) => setGeneratorModel(e.target.value)}
+                                    placeholder="Falls back to request body / mock-model"
+                                    className="font-mono"
+                                  />
+                                </FormGroup>
+                              </div>
+
+                              <FormGroup>
+                                <Label required>Reply</Label>
+                                <Textarea
+                                  value={generatorReply}
+                                  onChange={(e) => setGeneratorReply(e.target.value)}
+                                  rows={5}
+                                  className="font-mono text-sm"
+                                  placeholder="You said: {{lastUserMessage}}"
+                                />
+                                <FormHint>
+                                  Handlebars template. Use {'{{lastUserMessage}}'} for the last user message,
+                                  plus the usual {'{{params}}'}, {'{{query}}'}, {'{{body}}'} context.
+                                </FormHint>
+                              </FormGroup>
+
+                              <FormGroup>
+                                <Label>Tokens / sec</Label>
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  max={2000}
+                                  value={generatorTokensPerSecond}
+                                  onChange={(e) =>
+                                    setGeneratorTokensPerSecond(
+                                      e.target.value === '' ? '' : parseInt(e.target.value) || 1
+                                    )
+                                  }
+                                  className="w-32"
+                                  placeholder="40"
+                                />
+                                <FormHint>Simulated typing speed for streamed replies (default 40).</FormHint>
+                              </FormGroup>
+                            </motion.div>
+                          ) : (
+                            <motion.div
+                              key="chunks"
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }}
+                              className="space-y-3"
+                            >
+                              <div className="flex items-center justify-between">
+                                <Label className="mb-0">Chunks</Label>
+                                <Button type="button" variant="ghost" size="sm" onClick={addStreamChunk}>
+                                  <Plus size={14} />
+                                  Add Chunk
+                                </Button>
+                              </div>
+
+                              {streamChunks.length === 0 ? (
+                                <p className="text-xs text-surface-500 py-2">
+                                  No chunks yet — add at least one frame.
+                                </p>
+                              ) : (
+                                <div className="space-y-3">
+                                  {streamChunks.map((chunk, index) => (
+                                    <div
+                                      key={index}
+                                      className="rounded-md border border-surface-700/60 bg-surface-900/40 p-3 space-y-2"
+                                    >
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-2xs uppercase tracking-wide text-surface-500">
+                                          Chunk {index + 1}
+                                        </span>
+                                        <div className="flex items-center gap-1">
+                                          <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            disabled={index === 0}
+                                            onClick={() => moveStreamChunk(index, -1)}
+                                            title="Move up"
+                                          >
+                                            <ArrowUp size={14} />
+                                          </Button>
+                                          <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            disabled={index === streamChunks.length - 1}
+                                            onClick={() => moveStreamChunk(index, 1)}
+                                            title="Move down"
+                                          >
+                                            <ArrowDown size={14} />
+                                          </Button>
+                                          <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            onClick={() => removeStreamChunk(index)}
+                                            title="Remove chunk"
+                                          >
+                                            <Trash2 size={14} className="text-red-600 dark:text-red-400" />
+                                          </Button>
+                                        </div>
+                                      </div>
+
+                                      {streamMode === 'sse' && (
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                          <Input
+                                            value={chunk.event}
+                                            onChange={(e) =>
+                                              updateStreamChunk(index, { event: e.target.value })
+                                            }
+                                            placeholder="event (optional)"
+                                            className="text-xs font-mono"
+                                          />
+                                          <Input
+                                            value={chunk.id}
+                                            onChange={(e) => updateStreamChunk(index, { id: e.target.value })}
+                                            placeholder="id (optional)"
+                                            className="text-xs font-mono"
+                                          />
+                                        </div>
+                                      )}
+
+                                      <Textarea
+                                        value={chunk.data}
+                                        onChange={(e) => updateStreamChunk(index, { data: e.target.value })}
+                                        rows={2}
+                                        className="font-mono text-xs min-h-0"
+                                        placeholder='data payload (Handlebars-templated), e.g. {"delta":"Hello"}'
+                                      />
+
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-xs text-surface-400 whitespace-nowrap">
+                                          Delay override (ms)
+                                        </span>
+                                        <Input
+                                          type="number"
+                                          min={0}
+                                          max={60000}
+                                          value={chunk.delayMs}
+                                          onChange={(e) =>
+                                            updateStreamChunk(index, { delayMs: e.target.value })
+                                          }
+                                          className="w-28"
+                                          placeholder="uses interval"
+                                        />
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    )}
 
                     <div>
                       <div className="flex items-center justify-between mb-3">

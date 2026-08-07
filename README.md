@@ -34,6 +34,7 @@
 - **Multiple AI Providers** - Use GitHub Copilot (no key needed), or bring your own API key for **Anthropic Claude**, **OpenAI**, or **Google Gemini**; `auto` mode picks the first available
 - **Enterprise Gateways & Bedrock** - Point any provider at your company's endpoint (Bedrock-backed Anthropic gateways, LiteLLM, Azure-compatible proxies) with per-provider base-URL settings and custom model IDs
 - **Mock Your App from Code** - Scan any client codebase (Android/Retrofit, iOS/URLSession, web fetch/axios, Flutter/Dio, GraphQL clients, and more) and generate a complete mock server covering **positive and negative flows** — success responses shaped like your models, plus disabled 400/401/403/404/429/500 and slow-response routes you toggle on to simulate failures
+- **LLM API Simulator** - Spin up a protocol-correct **OpenAI Chat Completions** or **Anthropic Messages** mock in one command (`Mocklify: Create Server from Template`) — real Server-Sent Events, token-paced, when the request sends `"stream": true`, a plain JSON completion otherwise; echoes back the requested model and includes toggleable `401`/`429`/`500` (`529` for Anthropic) error routes
 - **Record & Replay** - Turn captured request logs into a clean mock server: real payloads, parameterized paths (`/users/42` → `/users/:userId`), observed errors as toggleable failure routes
 - **OpenAPI Import + AI Enrichment** - Import OpenAPI 3.x / Swagger 2.0 specs deterministically (no AI required), optionally letting the AI make example data coherent across routes and fill in undocumented failure cases
 - **AI Mock Generation** - Describe your API in plain English (in the dashboard or Copilot Chat); get a complete mock server with realistic data
@@ -64,6 +65,7 @@
 ### 🔌 Protocol Support
 
 - **HTTP/REST** - Full support for all HTTP methods
+- **Streaming Responses** - Serve **SSE**, **NDJSON**, or raw **chunked** bodies with per-chunk or interval timing and Handlebars-templated chunk data; configurable in the dashboard's Stream editor and served identically by the CLI
 - **GraphQL** - Mock queries and mutations with variable substitution
 - **WebSocket** - Real-time event mocking with rooms and broadcast
 
@@ -167,6 +169,26 @@ Open Copilot Chat and type:
 ```
 
 Review the generated routes, click **Create this server**, and you have a running mock API with realistic data in seconds.
+
+### 🧠 Or Mock an LLM API
+
+Need an OpenAI- or Anthropic-shaped backend to develop against, no API key required:
+
+1. Run **`Mocklify: Create Server from Template`** (also in the Servers view toolbar)
+2. Pick **OpenAI API Simulator** (port 4010) or **Anthropic API Simulator** (port 4011), then start it
+3. Call it exactly like the real API:
+
+```bash
+curl -N -X POST http://localhost:4010/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-4o",
+    "stream": true,
+    "messages": [{ "role": "user", "content": "Say hello in five words" }]
+  }'
+```
+
+`"stream": true` gets you real, token-paced Server-Sent Events; drop it (or set it to `false`) and the same route answers with a single JSON chat completion instead. Toggle on the disabled `401` / `429` / `500` routes to test how your app handles LLM API failures.
 
 ---
 
